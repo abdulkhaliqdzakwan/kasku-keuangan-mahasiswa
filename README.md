@@ -16,7 +16,7 @@ KasKu adalah aplikasi Flutter Android untuk membantu mahasiswa mencatat pemasuka
 - Anggaran bulanan dapat dibuat, diedit, dan dihapus; realisasi serta laporan dihitung dari transaksi bulan terpilih.
 - Kurs menggunakan Open Access ExchangeRate-API tanpa API key; kurs di-cache lokal sampai jadwal pembaruan berikutnya dan cache dipakai saat offline.
 - Nominal asing disimpan bersama kurs dan nilai ekuivalen IDR yang digunakan untuk ringkasan.
-- Proyek Firebase `kasku-cd0a0` sudah dibuat pada plan Spark. Firebase CLI dan FlutterFire CLI sudah disiapkan; pendaftaran aplikasi Android menunggu login OAuth pemilik akun. Langkah lengkap ada di `docs/week-1/firebase-setup.md`.
+- Firebase project `kasku-cd0a0` sudah dibuat; aplikasi Android terdaftar dan konfigurasi FlutterFire sudah dihasilkan serta diinisialisasi dengan `firebase_core`. Firebase Authentication, Firestore sync, dan deploy Security Rules masih tahap berikutnya.
 - Tahap berikut: Firebase Authentication, Firestore sync, FCM, perluasan tes UI/integration, dan build release.
 
 ## Teknologi

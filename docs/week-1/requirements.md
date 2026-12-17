@@ -108,7 +108,7 @@ users/{uid}/budgets/{monthKey_categoryId}
   updatedAt: timestamp
 ```
 
-ID transaksi cloud dibuat stabil di perangkat (UUID) sebelum upload, sehingga pengulangan sinkronisasi memakai dokumen yang sama. `deletedAt` mendukung tombstone untuk penghapusan offline. Dokumen pengguna hanya dapat dibaca/ditulis saat `request.auth.uid == uid`. Aturan validasi tipe/nominal dan ukuran teks perlu diterapkan sebelum integrasi Firestore; aturan keamanan belum aktif karena proyek Firebase belum dibuat.
+ID transaksi cloud direncanakan stabil di perangkat (UUID) sebelum upload, sehingga pengulangan sinkronisasi memakai dokumen yang sama. `deletedAt` mendukung tombstone untuk penghapusan offline. Dokumen pengguna hanya dapat dibaca/ditulis saat `request.auth.uid == uid`. Aturan validasi tipe/nominal dan ukuran teks perlu diterapkan sebelum integrasi Firestore; rules awal tersedia di repository tetapi belum di-deploy ke project.
 
 ## Status Minggu 1
 
@@ -118,5 +118,5 @@ ID transaksi cloud dibuat stabil di perangkat (UUID) sebelum upload, sehingga pe
 - [x] Rancangan koleksi Firestore dan batas akses per pengguna.
 - [x] Proyek Flutter, navigasi, dan kerangka Provider.
 - [x] Membuat proyek Firebase (`kasku-cd0a0`, plan Spark).
-- [ ] Mendaftarkan aplikasi Android dan menjalankan `flutterfire configure`; memerlukan login Firebase CLI dari terminal pemilik.
+- [x] Mendaftarkan aplikasi Android dan menjalankan `flutterfire configure` untuk package `id.ac.kasku.kasku`.
 - [x] Proposal singkat dua halaman.

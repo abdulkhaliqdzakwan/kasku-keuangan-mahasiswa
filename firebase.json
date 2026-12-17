@@ -1,5 +1,1 @@
-{
-  "firestore": {
-    "rules": "firestore.rules"
-  }
-}
+{"firestore":{"rules":"firestore.rules"},"flutter":{"platforms":{"android":{"default":{"projectId":"kasku-cd0a0","appId":"1:131647275914:android:cde18d829a3080b858be73","fileOutput":"android/app/google-services.json"}},"dart":{"lib/firebase_options.dart":{"projectId":"kasku-cd0a0","configurations":{"android":"1:131647275914:android:cde18d829a3080b858be73"}}}}}}

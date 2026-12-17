@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:intl/intl.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:provider/provider.dart';
@@ -8,6 +9,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'models/transaction.dart';
 import 'models/budget.dart';
 import 'models/category.dart';
+import 'firebase_options.dart';
 import 'services/exchange_rate_service.dart';
 import 'state/currency_provider.dart';
 import 'state/finance_provider.dart';
@@ -16,6 +18,7 @@ import 'storage/local_database.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   await initializeDateFormatting('id_ID');
   final database = await LocalDatabase.open();
   final preferences = await SharedPreferences.getInstance();
