@@ -1,0 +1,13 @@
+.gradle/
+/captures/
+/local.properties
+GeneratedPluginRegistrant.java
+.cxx/
+/app/debug/
+/app/profile/
+/app/release/
+
+# Signing credentials must never be committed.
+key.properties
+**/*.keystore
+**/*.jks
