@@ -17,7 +17,7 @@ Gunakan PowerShell terminal VS Code pada direktori proyek ini. Alat yang diperlu
 
 ```powershell
 $env:Path = "$env:LOCALAPPDATA\KasKuTools\node-v24.24.0-win-x64;$env:LOCALAPPDATA\KasKuTools\FirebaseNpm;$env:LOCALAPPDATA\Pub\Cache\bin;$env:Path"
-firebase login
+firebase.cmd login
 ```
 
 Selesaikan autentikasi Google pada browser yang dibuka oleh Firebase CLI. Setelah login berhasil, jalankan:
