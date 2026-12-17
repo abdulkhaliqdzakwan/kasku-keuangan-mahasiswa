@@ -7,10 +7,13 @@ KasKu adalah aplikasi Flutter Android untuk membantu mahasiswa mencatat pemasuka
 - Navigasi: Beranda, Transaksi, Anggaran, dan Laporan.
 - Penyimpanan lokal SQLite: tabel `transactions`, `categories`, dan `budgets`.
 - CRUD transaksi lokal melalui service database; form tambah transaksi dan daftar lokal sudah terhubung.
+- Edit transaksi tersedia dari daftar: ketuk transaksi untuk membuka form edit.
 - Provider: state transaksi/keuangan dan preferensi aplikasi.
 - `shared_preferences`: pilihan tema gelap dan kategori transaksi terakhir.
 - Data lokal tetap tersedia tanpa internet.
-- Tahap berikut: CRUD anggaran pada UI, API kurs, Firebase Authentication, Firestore sync dan Security Rules, FCM, lalu pengujian dan build release.
+- Kurs menggunakan Open Access ExchangeRate-API tanpa API key; kurs di-cache lokal sampai jadwal pembaruan berikutnya dan cache dipakai saat offline.
+- Nominal asing disimpan bersama kurs dan nilai ekuivalen IDR yang digunakan untuk ringkasan.
+- Tahap berikut: CRUD anggaran pada UI, Firebase Authentication, Firestore sync dan Security Rules, FCM, perluasan tes UI/integration, dan build release.
 
 ## Teknologi
 
@@ -19,6 +22,8 @@ KasKu adalah aplikasi Flutter Android untuk membantu mahasiswa mencatat pemasuka
 - SQLite melalui `sqflite`
 - `shared_preferences` untuk preferensi lokal
 - `intl` untuk format tanggal dan nominal
+- `http` untuk REST API kurs
+- `sqflite_common_ffi` untuk tes alur SQLite offline
 
 ## Menjalankan
 
@@ -29,6 +34,8 @@ KasKu adalah aplikasi Flutter Android untuk membantu mahasiswa mencatat pemasuka
 5. Jalankan `flutter devices`, lalu `flutter run -d <device-id>`.
 
 Untuk pemeriksaan lokal jalankan `flutter analyze` dan `flutter test`.
+
+API kurs: `https://open.er-api.com/v6/latest/USD`. Open Access tidak memerlukan API key, memperbarui data harian, mengizinkan cache, dan mensyaratkan atribusi ke ExchangeRate-API. Atribusi tersedia di halaman Kurs aplikasi.
 
 ## Struktur utama
 

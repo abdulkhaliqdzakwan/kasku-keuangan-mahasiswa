@@ -3,8 +3,11 @@ import 'package:intl/intl.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'models/transaction.dart';
+import 'services/exchange_rate_service.dart';
+import 'state/currency_provider.dart';
 import 'state/finance_provider.dart';
 import 'state/settings_provider.dart';
 import 'storage/local_database.dart';
@@ -34,6 +37,10 @@ class KasKuApp extends StatelessWidget {
       providers: [
         ChangeNotifierProvider(create: (_) => FinanceProvider(database)),
         ChangeNotifierProvider(create: (_) => SettingsProvider(preferences)),
+        ChangeNotifierProvider(
+          create: (_) =>
+              CurrencyProvider(ExchangeRateService(preferences: preferences)),
+        ),
       ],
       child: Consumer<SettingsProvider>(
         builder: (context, settings, _) => MaterialApp(
@@ -330,18 +337,28 @@ class HomePage extends StatelessWidget {
         else
           ...finance.transactions
               .take(5)
-              .map((item) => _transactionTile(item, money)),
+              .map(
+                (item) => _transactionTile(
+                  item,
+                  onTap: () => Navigator.of(context).push<void>(
+                    MaterialPageRoute(
+                      builder: (_) => AddTransactionPage(transaction: item),
+                    ),
+                  ),
+                ),
+              ),
       ],
     );
   }
 }
 
-NumberFormat _moneyFormatter(String currency) => NumberFormat.currency(
-  locale: 'id_ID',
-  name: currency,
-  symbol: currency == 'IDR' ? 'Rp ' : '$currency ',
-  decimalDigits: 0,
-);
+NumberFormat _moneyFormatter(String currency, {int decimalDigits = 0}) =>
+    NumberFormat.currency(
+      locale: 'id_ID',
+      name: currency,
+      symbol: currency == 'IDR' ? 'Rp ' : '$currency ',
+      decimalDigits: decimalDigits,
+    );
 
 IconData _categoryIcon(String name) => switch (name) {
   'Makan & minum' => Icons.restaurant_rounded,
@@ -361,17 +378,23 @@ Color _categoryColor(String name) => switch (name) {
 };
 
 Widget _transactionTile(
-  TransactionRecord item,
-  NumberFormat money,
-) => _TransactionTile(
+  TransactionRecord item, {
+  VoidCallback? onTap,
+}) => _TransactionTile(
   icon: _categoryIcon(item.categoryName),
   color: _categoryColor(item.categoryName),
   title: item.note.isEmpty ? item.categoryName : item.note,
   subtitle:
-      '${DateFormat('d MMM', 'id_ID').format(item.transactionDate)} · ${item.categoryName}',
-  amount: '${item.isIncome ? '+' : '-'} ${money.format(item.amountMinor)}',
+      '${DateFormat('d MMM', 'id_ID').format(item.transactionDate)} · ${item.categoryName}${item.syncStatus == 'pending' ? ' · Lokal' : ''}',
+  amount:
+      '${item.isIncome ? '+' : '-'} ${_moneyFormatter(item.currencyCode, decimalDigits: _currencyDigits(item.currencyCode)).format(item.amountMinor / _minorUnit(item.currencyCode))}',
   income: item.isIncome,
+  onTap: onTap,
 );
+
+int _currencyDigits(String currency) =>
+    const {'IDR', 'JPY', 'KRW', 'VND'}.contains(currency) ? 0 : 2;
+int _minorUnit(String currency) => _currencyDigits(currency) == 0 ? 1 : 100;
 
 class _BalanceItem extends StatelessWidget {
   const _BalanceItem({
@@ -483,6 +506,7 @@ class _TransactionTile extends StatelessWidget {
     required this.subtitle,
     required this.amount,
     this.income = false,
+    this.onTap,
   });
   final IconData icon;
   final Color color;
@@ -490,6 +514,7 @@ class _TransactionTile extends StatelessWidget {
   final String subtitle;
   final String amount;
   final bool income;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) => ListTile(
@@ -511,6 +536,7 @@ class _TransactionTile extends StatelessWidget {
         color: income ? const Color(0xFF246B5A) : const Color(0xFF252B27),
       ),
     ),
+    onTap: onTap,
   );
 }
 
@@ -519,9 +545,6 @@ class TransactionsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final finance = context.watch<FinanceProvider>();
-    final money = _moneyFormatter(
-      context.watch<SettingsProvider>().baseCurrency,
-    );
     final title = DateFormat('MMMM yyyy', 'id_ID').format(finance.month);
     return ListView(
       padding: const EdgeInsets.all(20),
@@ -579,7 +602,14 @@ class TransactionsPage extends StatelessWidget {
               ),
               onDismissed: (_) =>
                   context.read<FinanceProvider>().deleteTransaction(item.id!),
-              child: _transactionTile(item, money),
+              child: _transactionTile(
+                item,
+                onTap: () => Navigator.of(context).push<void>(
+                  MaterialPageRoute(
+                    builder: (_) => AddTransactionPage(transaction: item),
+                  ),
+                ),
+              ),
             ),
           ),
       ],
@@ -793,17 +823,38 @@ class _ReportLine extends StatelessWidget {
 }
 
 class AddTransactionPage extends StatefulWidget {
-  const AddTransactionPage({super.key});
+  const AddTransactionPage({super.key, this.transaction});
+
+  final TransactionRecord? transaction;
+
   @override
   State<AddTransactionPage> createState() => _AddTransactionPageState();
 }
 
 class _AddTransactionPageState extends State<AddTransactionPage> {
   String _type = 'Pengeluaran';
+  String _currencyCode = 'IDR';
   int? _categoryId;
   DateTime _date = DateTime.now();
   final _amountController = TextEditingController();
   final _noteController = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    final transaction = widget.transaction;
+    if (transaction != null) {
+      _type = transaction.isIncome ? 'Pemasukan' : 'Pengeluaran';
+      _categoryId = transaction.categoryId;
+      _date = transaction.transactionDate;
+      _currencyCode = transaction.currencyCode;
+      _amountController.text =
+          (transaction.amountMinor / _minorUnit(_currencyCode)).toStringAsFixed(
+            _currencyDigits(_currencyCode),
+          );
+      _noteController.text = transaction.note;
+    }
+  }
 
   @override
   void dispose() {
@@ -813,10 +864,12 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
   }
 
   Future<void> _save(List categories) async {
-    final amount = int.tryParse(
-      _amountController.text.replaceAll(RegExp(r'[^0-9]'), ''),
+    final enteredAmount = double.tryParse(
+      _amountController.text.trim().replaceAll(',', '.'),
     );
-    if (amount == null || amount <= 0) {
+    if (enteredAmount == null ||
+        !enteredAmount.isFinite ||
+        enteredAmount <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Masukkan jumlah yang lebih besar dari nol.'),
@@ -824,6 +877,7 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
       );
       return;
     }
+    final amount = (enteredAmount * _minorUnit(_currencyCode)).round();
     final categoryId =
         _categoryId ?? (categories.isEmpty ? null : categories.first.id as int);
     if (categoryId == null) {
@@ -836,19 +890,60 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
     }
     final settings = context.read<SettingsProvider>();
     final finance = context.read<FinanceProvider>();
+    final currencyProvider = context.read<CurrencyProvider>();
     try {
+      var rateToIdr = 1.0;
+      var baseAmount = amount;
+      if (_currencyCode != 'IDR') {
+        if (currencyProvider.rates == null) {
+          await currencyProvider.loadRates();
+        }
+        try {
+          final cachedRates = currencyProvider.rates;
+          final latestRate =
+              cachedRates != null &&
+                  cachedRates.rates.containsKey(_currencyCode) &&
+                  cachedRates.rates.containsKey('IDR')
+              ? cachedRates.rate(_currencyCode, 'IDR')
+              : null;
+          rateToIdr =
+              latestRate ??
+              (widget.transaction?.currencyCode == _currencyCode
+                  ? widget.transaction?.exchangeRate
+                  : null) ??
+              (throw StateError('Kurs $_currencyCode belum tersedia.'));
+        } catch (_) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text(
+                  'Kurs belum tersedia. Hubungkan internet atau muat kurs terlebih dahulu.',
+                ),
+              ),
+            );
+          }
+          return;
+        }
+        baseAmount = (enteredAmount * rateToIdr).round();
+      }
       await settings.setLastCategoryId(categoryId);
-      await finance.addTransaction(
-        TransactionRecord(
-          id: null,
-          amountMinor: amount,
-          categoryId: categoryId,
-          categoryName: '',
-          type: _type == 'Pemasukan' ? 'income' : 'expense',
-          transactionDate: _date,
-          note: _noteController.text.trim(),
-        ),
+      final record = TransactionRecord(
+        id: widget.transaction?.id,
+        amountMinor: amount,
+        categoryId: categoryId,
+        categoryName: '',
+        type: _type == 'Pemasukan' ? 'income' : 'expense',
+        transactionDate: _date,
+        note: _noteController.text.trim(),
+        currencyCode: _currencyCode,
+        baseAmountMinor: baseAmount,
+        exchangeRate: rateToIdr,
       );
+      if (widget.transaction == null) {
+        await finance.addTransaction(record);
+      } else {
+        await finance.updateTransaction(record);
+      }
       if (mounted) Navigator.of(context).pop();
     } catch (error) {
       if (mounted) {
@@ -862,6 +957,7 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
   @override
   Widget build(BuildContext context) {
     final allCategories = context.watch<FinanceProvider>().categories;
+    final currencyState = context.watch<CurrencyProvider>();
     final categories = allCategories
         .where(
           (item) => item.type == (_type == 'Pemasukan' ? 'income' : 'expense'),
@@ -875,8 +971,8 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
         : (categories.isEmpty ? null : categories.first.id);
     return Scaffold(
       appBar: AppBar(
-        title: const Text(
-          'Catat transaksi',
+        title: Text(
+          widget.transaction == null ? 'Catat transaksi' : 'Edit transaksi',
           style: TextStyle(fontWeight: FontWeight.w800),
         ),
       ),
@@ -906,15 +1002,66 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
           TextField(
             controller: _amountController,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            decoration: const InputDecoration(
-              labelText: 'Jumlah',
-              prefixText: 'Rp ',
+            onChanged: (_) => setState(() {}),
+            decoration: InputDecoration(
+              labelText: 'Jumlah ($_currencyCode)',
               border: OutlineInputBorder(),
               prefixIcon: Icon(Icons.payments_outlined),
             ),
           ),
           const SizedBox(height: 14),
+          DropdownButtonFormField<String>(
+            key: ValueKey(_currencyCode),
+            initialValue: _currencyCode,
+            decoration: const InputDecoration(
+              labelText: 'Mata uang transaksi',
+              border: OutlineInputBorder(),
+            ),
+            items: const [
+              DropdownMenuItem(value: 'IDR', child: Text('IDR · Rupiah')),
+              DropdownMenuItem(value: 'USD', child: Text('USD · Dolar AS')),
+              DropdownMenuItem(value: 'EUR', child: Text('EUR · Euro')),
+              DropdownMenuItem(
+                value: 'SGD',
+                child: Text('SGD · Dolar Singapura'),
+              ),
+              DropdownMenuItem(value: 'JPY', child: Text('JPY · Yen Jepang')),
+            ],
+            onChanged: (value) {
+              if (value == null) return;
+              setState(() => _currencyCode = value);
+              if (value != 'IDR' && currencyState.rates == null) {
+                context.read<CurrencyProvider>().loadRates();
+              }
+            },
+          ),
+          if (_currencyCode != 'IDR') ...[
+            const SizedBox(height: 8),
+            if (currencyState.isLoading)
+              const Text(
+                'Memuat kurs…',
+                style: TextStyle(color: Color(0xFF69716B)),
+              )
+            else if (currencyState.rates != null)
+              Text(
+                'Perkiraan: ${_moneyFormatter('IDR').format(((double.tryParse(_amountController.text.trim().replaceAll(',', '.')) ?? 0) * currencyState.rates!.rate(_currencyCode, 'IDR')).round())} · kurs diperbarui ${DateFormat('d MMM yyyy HH:mm', 'id_ID').format(currencyState.rates!.lastUpdated.toLocal())}${currencyState.rates!.isStale ? ' · cache offline' : ''}',
+                style: const TextStyle(color: Color(0xFF69716B), fontSize: 12),
+              )
+            else
+              Text(
+                currencyState.error ?? 'Kurs akan dimuat saat tersedia.',
+                style: const TextStyle(color: Color(0xFF69716B), fontSize: 12),
+              ),
+            TextButton.icon(
+              onPressed: () =>
+                  launchUrl(Uri.parse('https://www.exchangerate-api.com')),
+              icon: const Icon(Icons.open_in_new_rounded, size: 14),
+              label: const Text('Rates By Exchange Rate API'),
+            ),
+          ],
+          const SizedBox(height: 14),
           DropdownButtonFormField<int>(
+            key: ValueKey('category-$currentCategoryId'),
             initialValue: currentCategoryId,
             decoration: const InputDecoration(
               labelText: 'Kategori',
@@ -966,7 +1113,11 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
           FilledButton.icon(
             onPressed: () => _save(categories),
             icon: const Icon(Icons.save_outlined),
-            label: const Text('Simpan transaksi'),
+            label: Text(
+              widget.transaction == null
+                  ? 'Simpan transaksi'
+                  : 'Simpan perubahan',
+            ),
           ),
         ],
       ),
@@ -974,28 +1125,112 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
   }
 }
 
-class ExchangeRatesPage extends StatelessWidget {
+class ExchangeRatesPage extends StatefulWidget {
   const ExchangeRatesPage({super.key});
+
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Kurs mata uang')),
-    body: ListView(
-      padding: const EdgeInsets.all(20),
-      children: const [
-        Card(
-          child: ListTile(
-            leading: Icon(Icons.currency_exchange_rounded),
-            title: Text('Konversi transaksi asing'),
-            subtitle: Text(
-              'Kurs API akan ditampilkan setelah integrasi layanan kurs.',
-            ),
+  State<ExchangeRatesPage> createState() => _ExchangeRatesPageState();
+}
+
+class _ExchangeRatesPageState extends State<ExchangeRatesPage> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) context.read<CurrencyProvider>().loadRates();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final currency = context.watch<CurrencyProvider>();
+    final rates = currency.rates;
+    const codes = ['IDR', 'EUR', 'SGD', 'JPY', 'GBP'];
+    return Scaffold(
+      appBar: AppBar(title: const Text('Kurs mata uang')),
+      body: ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'Kurs terhadap USD',
+                  style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700),
+                ),
+              ),
+              IconButton(
+                onPressed: currency.isLoading
+                    ? null
+                    : () => currency.loadRates(forceRefresh: true),
+                tooltip: 'Perbarui kurs',
+                icon: const Icon(Icons.refresh_rounded),
+              ),
+            ],
           ),
-        ),
-        SizedBox(height: 10),
-        Text('Sumber yang direncanakan: open.er-api.com (tanpa API key).'),
-      ],
-    ),
-  );
+          const SizedBox(height: 8),
+          if (currency.isLoading && rates == null)
+            const Padding(
+              padding: EdgeInsets.all(28),
+              child: Center(child: CircularProgressIndicator()),
+            )
+          else if (currency.error != null && rates == null)
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  currency.error!,
+                  style: const TextStyle(color: Colors.red),
+                ),
+                const SizedBox(height: 10),
+                OutlinedButton.icon(
+                  onPressed: () => currency.loadRates(forceRefresh: true),
+                  icon: const Icon(Icons.refresh_rounded),
+                  label: const Text('Coba lagi'),
+                ),
+              ],
+            )
+          else if (rates != null) ...[
+            if (rates.isStale)
+              const ListTile(
+                leading: Icon(Icons.cloud_off_outlined),
+                title: Text('Menampilkan cache offline'),
+                subtitle: Text('Pembaruan jaringan belum berhasil.'),
+              ),
+            ...codes
+                .where((code) => rates.rates.containsKey(code))
+                .map(
+                  (code) => ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(
+                      code,
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    subtitle: Text(
+                      '1 USD = ${NumberFormat('#,##0.####', 'id_ID').format(rates.rates[code])} $code',
+                    ),
+                  ),
+                ),
+            Text(
+              'Diperbarui ${DateFormat('d MMM yyyy HH:mm', 'id_ID').format(rates.lastUpdated.toLocal())}',
+              style: const TextStyle(color: Color(0xFF69716B), fontSize: 12),
+            ),
+          ],
+          const SizedBox(height: 20),
+          const Text(
+            'Kurs bersifat indikatif dan diperbarui oleh penyedia secara berkala.',
+            style: TextStyle(color: Color(0xFF69716B), fontSize: 12),
+          ),
+          TextButton.icon(
+            onPressed: () =>
+                launchUrl(Uri.parse('https://www.exchangerate-api.com')),
+            icon: const Icon(Icons.open_in_new_rounded, size: 16),
+            label: const Text('Rates By Exchange Rate API'),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class SettingsPage extends StatelessWidget {

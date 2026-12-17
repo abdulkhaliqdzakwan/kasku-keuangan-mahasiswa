@@ -10,11 +10,11 @@ class LocalDatabase {
 
   final Database _database;
 
-  static Future<LocalDatabase> open() async {
-    final root = await getDatabasesPath();
+  static Future<LocalDatabase> open({String? databasePath}) async {
+    final root = databasePath == null ? await getDatabasesPath() : null;
     final database = await openDatabase(
-      path.join(root, 'kasku.db'),
-      version: 1,
+      databasePath ?? path.join(root!, 'kasku.db'),
+      version: 2,
       onConfigure: (db) async => db.execute('PRAGMA foreign_keys = ON'),
       onCreate: (db, version) async {
         await db.execute('''
@@ -35,6 +35,8 @@ class LocalDatabase {
             transaction_date TEXT NOT NULL,
             note TEXT NOT NULL DEFAULT '',
             currency_code TEXT NOT NULL DEFAULT 'IDR',
+            base_amount_minor INTEGER,
+            exchange_rate REAL NOT NULL DEFAULT 1,
             sync_status TEXT NOT NULL DEFAULT 'pending',
             FOREIGN KEY(category_id) REFERENCES categories(id)
           )
@@ -60,6 +62,19 @@ class LocalDatabase {
           batch.insert('categories', category);
         }
         await batch.commit(noResult: true);
+      },
+      onUpgrade: (db, oldVersion, newVersion) async {
+        if (oldVersion < 2) {
+          await db.execute(
+            'ALTER TABLE transactions ADD COLUMN base_amount_minor INTEGER',
+          );
+          await db.execute(
+            'ALTER TABLE transactions ADD COLUMN exchange_rate REAL NOT NULL DEFAULT 1',
+          );
+          await db.execute(
+            'UPDATE transactions SET base_amount_minor = amount_minor WHERE currency_code = \'IDR\'',
+          );
+        }
       },
     );
     return LocalDatabase._(database);

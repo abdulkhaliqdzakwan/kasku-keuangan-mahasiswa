@@ -24,11 +24,11 @@ class FinanceProvider extends ChangeNotifier {
 
   int get incomeTotal => _transactions
       .where((item) => item.isIncome)
-      .fold(0, (sum, item) => sum + item.amountMinor);
+      .fold(0, (sum, item) => sum + (item.baseAmountMinor ?? item.amountMinor));
 
   int get expenseTotal => _transactions
       .where((item) => !item.isIncome)
-      .fold(0, (sum, item) => sum + item.amountMinor);
+      .fold(0, (sum, item) => sum + (item.baseAmountMinor ?? item.amountMinor));
 
   int get balance => incomeTotal - expenseTotal;
 
@@ -37,8 +37,9 @@ class FinanceProvider extends ChangeNotifier {
     for (final transaction in _transactions.where((item) => !item.isIncome)) {
       totals.update(
         transaction.categoryName,
-        (value) => value + transaction.amountMinor,
-        ifAbsent: () => transaction.amountMinor,
+        (value) =>
+            value + (transaction.baseAmountMinor ?? transaction.amountMinor),
+        ifAbsent: () => transaction.baseAmountMinor ?? transaction.amountMinor,
       );
     }
     return totals;

@@ -8,6 +8,8 @@ class TransactionRecord {
     required this.transactionDate,
     this.note = '',
     this.currencyCode = 'IDR',
+    this.baseAmountMinor,
+    this.exchangeRate = 1,
     this.syncStatus = 'pending',
   });
 
@@ -19,6 +21,8 @@ class TransactionRecord {
   final DateTime transactionDate;
   final String note;
   final String currencyCode;
+  final int? baseAmountMinor;
+  final double exchangeRate;
   final String syncStatus;
 
   bool get isIncome => type == 'income';
@@ -31,6 +35,8 @@ class TransactionRecord {
     'transaction_date': _dateOnly(transactionDate),
     'note': note,
     'currency_code': currencyCode,
+    'base_amount_minor': baseAmountMinor ?? amountMinor,
+    'exchange_rate': exchangeRate,
     'sync_status': syncStatus,
   };
 
@@ -44,6 +50,8 @@ class TransactionRecord {
         transactionDate: DateTime.parse(map['transaction_date'] as String),
         note: map['note'] as String? ?? '',
         currencyCode: map['currency_code'] as String? ?? 'IDR',
+        baseAmountMinor: map['base_amount_minor'] as int?,
+        exchangeRate: (map['exchange_rate'] as num?)?.toDouble() ?? 1,
         syncStatus: map['sync_status'] as String? ?? 'pending',
       );
 }
