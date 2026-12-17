@@ -129,6 +129,15 @@ class LocalDatabase {
     return rows.map(BudgetRecord.fromMap).toList();
   }
 
+  Future<int> saveBudget(BudgetRecord budget) => _database.insert(
+    'budgets',
+    budget.toMap()..remove('id'),
+    conflictAlgorithm: ConflictAlgorithm.replace,
+  );
+
+  Future<int> deleteBudget(int id) =>
+      _database.delete('budgets', where: 'id = ?', whereArgs: [id]);
+
   Future<void> close() => _database.close();
 }
 

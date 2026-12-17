@@ -1,0 +1,10 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "KasKu (Flutter)",
+      "request": "launch",
+      "type": "dart"
+    }
+  ]
+}

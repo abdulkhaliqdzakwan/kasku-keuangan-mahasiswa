@@ -6,6 +6,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'models/transaction.dart';
+import 'models/budget.dart';
+import 'models/category.dart';
 import 'services/exchange_rate_service.dart';
 import 'state/currency_provider.dart';
 import 'state/finance_provider.dart';
@@ -105,6 +107,13 @@ class _MainNavigationState extends State<MainNavigation> {
     ).push<void>(MaterialPageRoute(builder: (_) => const AddTransactionPage()));
   }
 
+  Future<void> _openAddBudget() async {
+    await showDialog<void>(
+      context: context,
+      builder: (_) => const BudgetFormDialog(),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -135,11 +144,13 @@ class _MainNavigationState extends State<MainNavigation> {
         ],
       ),
       body: SafeArea(child: _pages[_selectedIndex]),
-      floatingActionButton: _selectedIndex < 2
+      floatingActionButton: _selectedIndex < 3
           ? FloatingActionButton.extended(
-              onPressed: _openAddTransaction,
+              onPressed: _selectedIndex == 2
+                  ? _openAddBudget
+                  : _openAddTransaction,
               icon: const Icon(Icons.add_rounded),
-              label: const Text('Transaksi'),
+              label: Text(_selectedIndex == 2 ? 'Anggaran' : 'Transaksi'),
               elevation: 2,
             )
           : null,
@@ -442,12 +453,14 @@ class _CategoryRow extends StatelessWidget {
     required this.title,
     required this.amount,
     required this.percent,
+    this.subtitle,
   });
   final IconData icon;
   final Color color;
   final String title;
   final String amount;
   final double percent;
+  final String? subtitle;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -480,6 +493,16 @@ class _CategoryRow extends StatelessWidget {
                   ),
                 ],
               ),
+              if (subtitle != null) ...[
+                const SizedBox(height: 3),
+                Text(
+                  subtitle!,
+                  style: const TextStyle(
+                    fontSize: 11,
+                    color: Color(0xFF69716B),
+                  ),
+                ),
+              ],
               const SizedBox(height: 7),
               ClipRRect(
                 borderRadius: const BorderRadius.all(Radius.circular(3)),
@@ -619,172 +642,404 @@ class TransactionsPage extends StatelessWidget {
 
 class BudgetsPage extends StatelessWidget {
   const BudgetsPage({super.key});
+
   @override
-  Widget build(BuildContext context) => ListView(
-    padding: const EdgeInsets.all(20),
-    children: const [
-      Text(
-        'Anggaran Desember',
-        style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
-      ),
-      SizedBox(height: 8),
-      Text('Pantau batas pengeluaran setiap kategori.'),
-      SizedBox(height: 16),
-      _BudgetRow(
-        title: 'Makan & minum',
-        spent: 'Rp 800.000',
-        limit: 'Rp 900.000',
-        value: .89,
-        color: Color(0xFFE99455),
-      ),
-      _BudgetRow(
-        title: 'Transportasi',
-        spent: 'Rp 350.000',
-        limit: 'Rp 400.000',
-        value: .88,
-        color: Color(0xFF6089C9),
-      ),
-      _BudgetRow(
-        title: 'Tempat tinggal',
-        spent: 'Rp 750.000',
-        limit: 'Rp 700.000',
-        value: 1,
-        color: Color(0xFFD35C5C),
-        exceeded: true,
-      ),
-      _BudgetRow(
-        title: 'Kuliah',
-        spent: 'Rp 180.000',
-        limit: 'Rp 300.000',
-        value: .60,
-        color: Color(0xFF55A487),
-      ),
-    ],
-  );
+  Widget build(BuildContext context) {
+    final finance = context.watch<FinanceProvider>();
+    final monthLabel = DateFormat('MMMM yyyy', 'id_ID').format(finance.month);
+    final categoryNames = {
+      for (final category in finance.categories) category.id: category.name,
+    };
+    final actualByCategory = finance.expensesByCategory;
+
+    return ListView(
+      padding: const EdgeInsets.all(20),
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                monthLabel,
+                style: const TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            IconButton(
+              tooltip: 'Bulan sebelumnya',
+              onPressed: () => finance.loadMonth(
+                DateTime(finance.month.year, finance.month.month - 1),
+              ),
+              icon: const Icon(Icons.chevron_left_rounded),
+            ),
+            IconButton(
+              tooltip: 'Bulan berikutnya',
+              onPressed: () => finance.loadMonth(
+                DateTime(finance.month.year, finance.month.month + 1),
+              ),
+              icon: const Icon(Icons.chevron_right_rounded),
+            ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        const Text(
+          'Realisasi dihitung dari transaksi pada bulan yang dipilih.',
+          style: TextStyle(color: Color(0xFF69716B)),
+        ),
+        const SizedBox(height: 16),
+        if (finance.isLoading)
+          const Center(child: CircularProgressIndicator())
+        else if (finance.budgets.isEmpty)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 28),
+            child: Text(
+              'Belum ada batas anggaran untuk bulan ini. Ketuk Anggaran untuk menambahkan batas per kategori.',
+              style: TextStyle(color: Color(0xFF69716B)),
+            ),
+          )
+        else
+          ...finance.budgets.map((budget) {
+            final name = categoryNames[budget.categoryId] ?? 'Kategori';
+            final spent = actualByCategory[name] ?? 0;
+            return _BudgetRow(
+              key: ValueKey(budget.id),
+              title: name,
+              spent: spent,
+              limit: budget.limitMinor,
+              onTap: () => showDialog<void>(
+                context: context,
+                builder: (_) => BudgetFormDialog(budget: budget),
+              ),
+              onDelete: () => finance.deleteBudget(budget.id!),
+            );
+          }),
+        if (finance.budgets.isNotEmpty &&
+            actualByCategory.keys.any(
+              (name) => !finance.budgets.any(
+                (budget) => categoryNames[budget.categoryId] == name,
+              ),
+            ))
+          const Padding(
+            padding: EdgeInsets.only(top: 16),
+            child: Text(
+              'Ada transaksi pada kategori yang belum diberi batas anggaran.',
+              style: TextStyle(color: Color(0xFF69716B), fontSize: 12),
+            ),
+          ),
+      ],
+    );
+  }
 }
 
 class _BudgetRow extends StatelessWidget {
   const _BudgetRow({
+    super.key,
     required this.title,
     required this.spent,
     required this.limit,
-    required this.value,
-    required this.color,
-    this.exceeded = false,
+    required this.onTap,
+    required this.onDelete,
   });
+
   final String title;
-  final String spent;
-  final String limit;
-  final double value;
-  final Color color;
-  final bool exceeded;
+  final int spent;
+  final int limit;
+  final VoidCallback onTap;
+  final VoidCallback onDelete;
+
   @override
-  Widget build(BuildContext context) => Card(
-    child: Padding(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
+  Widget build(BuildContext context) {
+    final exceeded = spent > limit;
+    final progress = limit == 0 ? 0.0 : (spent / limit).clamp(0.0, 1.0);
+    final color = exceeded ? const Color(0xFFB94242) : _categoryColor(title);
+    final money = _moneyFormatter('IDR');
+    return Card(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 8, 14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(
-                child: Text(
-                  title,
-                  style: const TextStyle(fontWeight: FontWeight.w700),
-                ),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      title,
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                  if (exceeded)
+                    const Chip(
+                      label: Text('Melewati batas'),
+                      visualDensity: VisualDensity.compact,
+                    ),
+                  IconButton(
+                    tooltip: 'Hapus anggaran',
+                    onPressed: onDelete,
+                    icon: const Icon(Icons.delete_outline_rounded, size: 20),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              LinearProgressIndicator(
+                value: progress,
+                minHeight: 7,
+                color: color,
+                borderRadius: const BorderRadius.all(Radius.circular(8)),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                '${money.format(spent)} dari ${money.format(limit)}',
+                style: const TextStyle(fontSize: 13, color: Color(0xFF69716B)),
               ),
               if (exceeded)
-                const Chip(
-                  label: Text('Melewati batas'),
-                  visualDensity: VisualDensity.compact,
+                Text(
+                  'Melebihi ${money.format(spent - limit)}',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: Color(0xFFB94242),
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
             ],
           ),
-          const SizedBox(height: 8),
-          LinearProgressIndicator(
-            value: value,
-            minHeight: 8,
-            color: color,
-            borderRadius: const BorderRadius.all(Radius.circular(8)),
+        ),
+      ),
+    );
+  }
+}
+
+class BudgetFormDialog extends StatefulWidget {
+  const BudgetFormDialog({super.key, this.budget});
+
+  final BudgetRecord? budget;
+
+  @override
+  State<BudgetFormDialog> createState() => _BudgetFormDialogState();
+}
+
+class _BudgetFormDialogState extends State<BudgetFormDialog> {
+  late final TextEditingController _limitController;
+  int? _categoryId;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _limitController = TextEditingController(
+      text: widget.budget?.limitMinor.toString() ?? '',
+    );
+    _categoryId = widget.budget?.categoryId;
+  }
+
+  @override
+  void dispose() {
+    _limitController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save(List<CategoryRecord> categories) async {
+    final limit = int.tryParse(
+      _limitController.text.replaceAll(RegExp(r'[^0-9]'), ''),
+    );
+    if (limit == null || limit <= 0 || categories.isEmpty) {
+      setState(
+        () => _error = categories.isEmpty
+            ? 'Kategori belum tersedia.'
+            : 'Masukkan batas anggaran yang lebih besar dari nol.',
+      );
+      return;
+    }
+    final categoryId = _categoryId ?? categories.first.id;
+    final finance = context.read<FinanceProvider>();
+    final month = finance.month;
+    await finance.saveBudget(
+      BudgetRecord(
+        id: widget.budget?.id,
+        monthKey:
+            '${month.year.toString().padLeft(4, '0')}-${month.month.toString().padLeft(2, '0')}',
+        categoryId: categoryId,
+        limitMinor: limit,
+      ),
+    );
+    if (mounted) Navigator.of(context).pop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final categories = context
+        .watch<FinanceProvider>()
+        .categories
+        .where((category) => category.type == 'expense')
+        .toList();
+    final selected = categories.any((item) => item.id == _categoryId)
+        ? _categoryId
+        : (categories.isEmpty ? null : categories.first.id);
+    return AlertDialog(
+      title: Text(widget.budget == null ? 'Atur anggaran' : 'Edit anggaran'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          DropdownButtonFormField<int>(
+            key: ValueKey('budget-category-$selected'),
+            initialValue: selected,
+            onTap: widget.budget == null ? null : () {},
+            decoration: const InputDecoration(labelText: 'Kategori'),
+            items: categories
+                .map(
+                  (item) =>
+                      DropdownMenuItem(value: item.id, child: Text(item.name)),
+                )
+                .toList(),
+            onChanged: (value) => setState(() => _categoryId = value),
           ),
-          const SizedBox(height: 8),
-          Text(
-            '$spent dari $limit',
-            style: const TextStyle(fontSize: 13, color: Colors.black54),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _limitController,
+            keyboardType: TextInputType.number,
+            decoration: const InputDecoration(
+              labelText: 'Batas bulanan',
+              prefixText: 'Rp ',
+            ),
           ),
+          if (_error != null) ...[
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                _error!,
+                style: const TextStyle(color: Colors.red, fontSize: 12),
+              ),
+            ),
+          ],
         ],
       ),
-    ),
-  );
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Batal'),
+        ),
+        FilledButton(
+          onPressed: categories.isEmpty ? null : () => _save(categories),
+          child: const Text('Simpan'),
+        ),
+      ],
+    );
+  }
 }
 
 class ReportsPage extends StatelessWidget {
   const ReportsPage({super.key});
   @override
-  Widget build(BuildContext context) => ListView(
-    padding: const EdgeInsets.all(20),
-    children: [
-      const Text(
-        'Laporan bulanan',
-        style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
-      ),
-      const SizedBox(height: 8),
-      const Text('Ringkasan pemasukan dan pengeluaranmu.'),
-      const SizedBox(height: 16),
-      Card(
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Desember 2026',
-                style: TextStyle(fontWeight: FontWeight.w700),
-              ),
-              const SizedBox(height: 16),
-              _ReportLine(
-                label: 'Pemasukan',
-                value: 'Rp 3.000.000',
-                color: Colors.green.shade600,
-              ),
-              const SizedBox(height: 12),
-              _ReportLine(
-                label: 'Pengeluaran',
-                value: 'Rp 1.750.000',
-                color: Colors.orange.shade700,
-              ),
-              const Divider(height: 28),
-              const _ReportLine(
-                label: 'Saldo bersih',
-                value: 'Rp 1.250.000',
-                color: Color(0xFF176B5B),
-                bold: true,
-              ),
-            ],
-          ),
+  Widget build(BuildContext context) {
+    final finance = context.watch<FinanceProvider>();
+    final money = _moneyFormatter('IDR');
+    final expenses = finance.expensesByCategory.entries.toList()
+      ..sort((a, b) => b.value.compareTo(a.value));
+    final expenseTotal = finance.expenseTotal;
+
+    return ListView(
+      padding: const EdgeInsets.all(20),
+      children: [
+        const Text(
+          'Laporan bulanan',
+          style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
         ),
-      ),
-      const SizedBox(height: 12),
-      const Text(
-        'Kategori teratas',
-        style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
-      ),
-      const _CategoryRow(
-        icon: Icons.restaurant_rounded,
-        color: Color(0xFFE99455),
-        title: 'Makan & minum',
-        amount: '46%',
-        percent: .46,
-      ),
-      const _CategoryRow(
-        icon: Icons.directions_bus_rounded,
-        color: Color(0xFF6089C9),
-        title: 'Transportasi',
-        amount: '20%',
-        percent: .20,
-      ),
-    ],
-  );
+        const SizedBox(height: 8),
+        const Text('Ringkasan pemasukan dan pengeluaranmu.'),
+        const SizedBox(height: 16),
+        Row(
+          children: [
+            IconButton(
+              tooltip: 'Bulan sebelumnya',
+              onPressed: () => finance.loadMonth(
+                DateTime(finance.month.year, finance.month.month - 1),
+              ),
+              icon: const Icon(Icons.chevron_left_rounded),
+            ),
+            Expanded(
+              child: Center(
+                child: Text(
+                  DateFormat('MMMM yyyy', 'id_ID').format(finance.month),
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+              ),
+            ),
+            IconButton(
+              tooltip: 'Bulan berikutnya',
+              onPressed: () => finance.loadMonth(
+                DateTime(finance.month.year, finance.month.month + 1),
+              ),
+              icon: const Icon(Icons.chevron_right_rounded),
+            ),
+          ],
+        ),
+        if (finance.isLoading)
+          const Center(child: CircularProgressIndicator())
+        else ...[
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _ReportLine(
+                    label: 'Pemasukan',
+                    value: money.format(finance.incomeTotal),
+                    color: Colors.green.shade600,
+                  ),
+                  const SizedBox(height: 12),
+                  _ReportLine(
+                    label: 'Pengeluaran',
+                    value: money.format(finance.expenseTotal),
+                    color: Colors.orange.shade700,
+                  ),
+                  const Divider(height: 28),
+                  _ReportLine(
+                    label: 'Saldo bersih',
+                    value: money.format(finance.balance),
+                    color: const Color(0xFF176B5B),
+                    bold: true,
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+          const Text(
+            'Pengeluaran per kategori',
+            style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 8),
+          if (expenses.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 20),
+              child: Text(
+                'Belum ada pengeluaran pada bulan ini.',
+                style: TextStyle(color: Color(0xFF69716B)),
+              ),
+            )
+          else
+            ...expenses.map((entry) {
+              final percent = expenseTotal == 0
+                  ? 0.0
+                  : entry.value / expenseTotal;
+              return _CategoryRow(
+                icon: _categoryIcon(entry.key),
+                color: _categoryColor(entry.key),
+                title: entry.key,
+                amount: '${(percent * 100).round()}%',
+                percent: percent,
+                subtitle: money.format(entry.value),
+              );
+            }),
+        ],
+      ],
+    );
+  }
 }
 
 class _ReportLine extends StatelessWidget {

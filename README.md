@@ -4,16 +4,20 @@ KasKu adalah aplikasi Flutter Android untuk membantu mahasiswa mencatat pemasuka
 
 ## Status implementasi
 
+- Fondasi Minggu 1: struktur Flutter, navigasi empat halaman, Provider, rancangan SQLite/Firestore, 11 user story, lima wireframe, dan proposal dua halaman ada di `docs/week-1/`.
 - Navigasi: Beranda, Transaksi, Anggaran, dan Laporan.
 - Penyimpanan lokal SQLite: tabel `transactions`, `categories`, dan `budgets`.
-- CRUD transaksi lokal melalui service database; form tambah transaksi dan daftar lokal sudah terhubung.
+- Repository keuangan memisahkan FinanceProvider dari detail penyimpanan SQLite.
+- CRUD transaksi lokal melalui repository dan database; form tambah transaksi dan daftar lokal sudah terhubung.
 - Edit transaksi tersedia dari daftar: ketuk transaksi untuk membuka form edit.
 - Provider: state transaksi/keuangan dan preferensi aplikasi.
 - `shared_preferences`: pilihan tema gelap dan kategori transaksi terakhir.
 - Data lokal tetap tersedia tanpa internet.
+- Anggaran bulanan dapat dibuat, diedit, dan dihapus; realisasi serta laporan dihitung dari transaksi bulan terpilih.
 - Kurs menggunakan Open Access ExchangeRate-API tanpa API key; kurs di-cache lokal sampai jadwal pembaruan berikutnya dan cache dipakai saat offline.
 - Nominal asing disimpan bersama kurs dan nilai ekuivalen IDR yang digunakan untuk ringkasan.
-- Tahap berikut: CRUD anggaran pada UI, Firebase Authentication, Firestore sync dan Security Rules, FCM, perluasan tes UI/integration, dan build release.
+- Proyek Firebase `kasku-cd0a0` sudah dibuat pada plan Spark. Firebase CLI dan FlutterFire CLI sudah disiapkan; pendaftaran aplikasi Android menunggu login OAuth pemilik akun. Langkah lengkap ada di `docs/week-1/firebase-setup.md`.
+- Tahap berikut: Firebase Authentication, Firestore sync, FCM, perluasan tes UI/integration, dan build release.
 
 ## Teknologi
 
@@ -45,9 +49,11 @@ lib/
   models/       # model transaksi, kategori, dan anggaran
   state/        # ChangeNotifier Provider
   storage/      # SQLite dan skema database
-  repositories/ # batas untuk integrasi service berikutnya
+  repositories/ # batas antara Provider dan penyimpanan
 test/
 ```
+
+Dokumen perancangan ada di `docs/week-1/`.
 
 ## Skema SQLite saat ini
 
@@ -59,4 +65,12 @@ Jumlah disimpan sebagai integer rupiah untuk menghindari error floating point. T
 
 ## Catatan keamanan
 
-Jangan memasukkan kata sandi, file keystore, `key.properties`, atau kredensial Firebase ke repository. Integrasi Firebase belum ditambahkan.
+Jangan memasukkan kata sandi, file keystore, `key.properties`, atau access token/kredensial privat Firebase ke repository. FlutterFire Android belum dikonfigurasi.
+
+## Keluaran Minggu 1
+
+- Proposal: `output/pdf/proposal-kasku-minggu-1.pdf` (dua halaman).
+- User story, rancangan model SQLite/Firestore, serta status check-off: `docs/week-1/requirements.md`.
+- Lima wireframe: `docs/week-1/wireframes.md`.
+- Aturan dasar Firestore: `firestore.rules` (belum diterapkan pada proyek cloud).
+- Firebase project `kasku-cd0a0` sudah dibuat; FlutterFire configure masih menunggu autentikasi Firebase CLI pemilik akun.
