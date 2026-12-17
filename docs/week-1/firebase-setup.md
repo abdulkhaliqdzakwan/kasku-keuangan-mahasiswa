@@ -23,6 +23,14 @@ firebase.cmd login
 Selesaikan autentikasi Google pada browser yang dibuka oleh Firebase CLI. Setelah login berhasil, jalankan:
 
 ```powershell
+firebase.cmd projects:list
+```
+
+Pastikan daftar menampilkan `kasku` dengan Project ID `kasku-cd0a0`. Jika FlutterFire menawarkan membuat proyek baru, pilih `n` atau batalkan konfigurasi dan login dulu; jangan buat proyek duplikat.
+
+Setelah proyek terlihat pada daftar, jalankan:
+
+```powershell
 dart pub global run flutterfire_cli:flutterfire configure --project=kasku-cd0a0 --platforms=android
 ```
 
