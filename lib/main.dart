@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:intl/intl.dart';
@@ -95,8 +97,11 @@ class MainNavigation extends StatefulWidget {
 class _MainNavigationState extends State<MainNavigation> {
   int _selectedIndex = 0;
 
-  static const _pages = <Widget>[
-    HomePage(),
+  List<Widget> get _pages => <Widget>[
+    HomePage(
+      onOpenReports: () => setState(() => _selectedIndex = 3),
+      onOpenBudgets: () => setState(() => _selectedIndex = 2),
+    ),
     TransactionsPage(),
     BudgetsPage(),
     ReportsPage(),
@@ -129,21 +134,23 @@ class _MainNavigationState extends State<MainNavigation> {
           ),
         ),
         actions: [
-          IconButton(
-            tooltip: 'Kurs mata uang',
-            onPressed: () => Navigator.of(context).push<void>(
-              MaterialPageRoute(builder: (_) => const ExchangeRatesPage()),
+          if (_selectedIndex == 0) ...[
+            IconButton(
+              tooltip: 'Kurs mata uang',
+              onPressed: () => Navigator.of(context).push<void>(
+                MaterialPageRoute(builder: (_) => const ExchangeRatesPage()),
+              ),
+              icon: const Icon(Icons.currency_exchange_rounded),
             ),
-            icon: const Icon(Icons.currency_exchange_rounded),
-          ),
-          IconButton(
-            tooltip: 'Pengaturan',
-            onPressed: () => Navigator.of(context).push<void>(
-              MaterialPageRoute(builder: (_) => const SettingsPage()),
+            IconButton(
+              tooltip: 'Pengaturan',
+              onPressed: () => Navigator.of(context).push<void>(
+                MaterialPageRoute(builder: (_) => const SettingsPage()),
+              ),
+              icon: const Icon(Icons.settings_outlined),
             ),
-            icon: const Icon(Icons.settings_outlined),
-          ),
-          const SizedBox(width: 4),
+            const SizedBox(width: 4),
+          ],
         ],
       ),
       body: SafeArea(child: _pages[_selectedIndex]),
@@ -153,7 +160,9 @@ class _MainNavigationState extends State<MainNavigation> {
                   ? _openAddBudget
                   : _openAddTransaction,
               icon: const Icon(Icons.add_rounded),
-              label: Text(_selectedIndex == 2 ? 'Anggaran' : 'Transaksi'),
+              label: Text(
+                _selectedIndex == 2 ? 'Tambah anggaran' : 'Catat transaksi',
+              ),
               elevation: 2,
             )
           : null,
@@ -189,7 +198,13 @@ class _MainNavigationState extends State<MainNavigation> {
 }
 
 class HomePage extends StatelessWidget {
-  const HomePage({super.key});
+  const HomePage({
+    super.key,
+    required this.onOpenReports,
+    required this.onOpenBudgets,
+  });
+  final VoidCallback onOpenReports;
+  final VoidCallback onOpenBudgets;
 
   @override
   Widget build(BuildContext context) {
@@ -278,33 +293,33 @@ class HomePage extends StatelessWidget {
                 style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
               ),
             ),
-            const Text(
-              'Belum diatur',
-              style: TextStyle(color: Color(0xFF69716B), fontSize: 12),
+            TextButton(
+              onPressed: onOpenBudgets,
+              child: Text(finance.budgets.isEmpty ? 'Atur' : 'Kelola'),
             ),
           ],
         ),
-        const SizedBox(height: 10),
-        const Text(
-          'Tetapkan batas bulanan dari tab Anggaran.',
-          style: TextStyle(color: Color(0xFF69716B), fontSize: 12),
+        Text(
+          finance.budgets.isEmpty
+              ? 'Belum ada anggaran bulan ini.'
+              : '${finance.budgets.length} kategori · Total batas ${money.format(finance.budgets.fold<int>(0, (sum, item) => sum + item.limitMinor))}',
+          style: TextStyle(
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+            fontSize: 13,
+          ),
         ),
         const SizedBox(height: 24),
-        const Row(
+        Row(
           children: [
-            Expanded(
+            const Expanded(
               child: Text(
                 'Pengeluaran',
                 style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
               ),
             ),
-            Text(
-              'Lihat laporan',
-              style: TextStyle(
-                color: Color(0xFF246B5A),
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-              ),
+            TextButton(
+              onPressed: onOpenReports,
+              child: const Text('Lihat laporan'),
             ),
           ],
         ),
@@ -388,6 +403,7 @@ Color _categoryColor(String name) => switch (name) {
   'Transportasi' => const Color(0xFF6089C9),
   'Tempat tinggal' => const Color(0xFF8B72B6),
   'Kuliah' => const Color(0xFF55A487),
+  'Kesehatan' => const Color(0xFFC66E81),
   _ => const Color(0xFF65736A),
 };
 
@@ -552,19 +568,47 @@ class _TransactionTile extends StatelessWidget {
     ),
     subtitle: Text(
       subtitle,
-      style: const TextStyle(fontSize: 11, color: Color(0xFF747B75)),
+      style: TextStyle(
+        fontSize: 12,
+        color: Theme.of(context).colorScheme.onSurfaceVariant,
+      ),
     ),
     trailing: Text(
       amount,
       style: TextStyle(
         fontWeight: FontWeight.w600,
         fontSize: 12,
-        color: income ? const Color(0xFF246B5A) : const Color(0xFF252B27),
+        color: income
+            ? Theme.of(context).colorScheme.primary
+            : Theme.of(context).colorScheme.onSurface,
       ),
     ),
     onTap: onTap,
   );
 }
+
+Future<bool> _confirmDelete(BuildContext context, String message) async =>
+    await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(message),
+        content: const Text('Tindakan ini tidak dapat dibatalkan.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Batal'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: TextButton.styleFrom(
+              foregroundColor: Theme.of(context).colorScheme.error,
+            ),
+            child: const Text('Hapus'),
+          ),
+        ],
+      ),
+    ) ??
+    false;
 
 class TransactionsPage extends StatelessWidget {
   const TransactionsPage({super.key});
@@ -573,7 +617,7 @@ class TransactionsPage extends StatelessWidget {
     final finance = context.watch<FinanceProvider>();
     final title = DateFormat('MMMM yyyy', 'id_ID').format(finance.month);
     return ListView(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.fromLTRB(20, 20, 20, 100),
       children: [
         Row(
           children: [
@@ -626,6 +670,8 @@ class TransactionsPage extends StatelessWidget {
                   color: Colors.red,
                 ),
               ),
+              confirmDismiss: (_) =>
+                  _confirmDelete(context, "Hapus transaksi ini?"),
               onDismissed: (_) =>
                   context.read<FinanceProvider>().deleteTransaction(item.id!),
               child: _transactionTile(
@@ -656,7 +702,7 @@ class BudgetsPage extends StatelessWidget {
     final actualByCategory = finance.expensesByCategory;
 
     return ListView(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.fromLTRB(20, 20, 20, 100),
       children: [
         Row(
           children: [
@@ -697,7 +743,7 @@ class BudgetsPage extends StatelessWidget {
           const Padding(
             padding: EdgeInsets.symmetric(vertical: 28),
             child: Text(
-              'Belum ada batas anggaran untuk bulan ini. Ketuk Anggaran untuk menambahkan batas per kategori.',
+              'Belum ada batas anggaran untuk bulan ini. Ketuk Tambah anggaran untuk menetapkan batas per kategori.',
               style: TextStyle(color: Color(0xFF69716B)),
             ),
           )
@@ -714,7 +760,12 @@ class BudgetsPage extends StatelessWidget {
                 context: context,
                 builder: (_) => BudgetFormDialog(budget: budget),
               ),
-              onDelete: () => finance.deleteBudget(budget.id!),
+              onDelete: () async {
+                if (await _confirmDelete(context, "Hapus anggaran ini?") &&
+                    context.mounted) {
+                  await finance.deleteBudget(budget.id!);
+                }
+              },
             );
           }),
         if (finance.budgets.isNotEmpty &&
@@ -796,7 +847,10 @@ class _BudgetRow extends StatelessWidget {
               const SizedBox(height: 8),
               Text(
                 '${money.format(spent)} dari ${money.format(limit)}',
-                style: const TextStyle(fontSize: 13, color: Color(0xFF69716B)),
+                style: TextStyle(
+                  fontSize: 13,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
               ),
               if (exceeded)
                 Text(
@@ -945,7 +999,7 @@ class ReportsPage extends StatelessWidget {
     final expenseTotal = finance.expenseTotal;
 
     return ListView(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.fromLTRB(20, 20, 20, 100),
       children: [
         const Text(
           'Laporan bulanan',
@@ -985,7 +1039,7 @@ class ReportsPage extends StatelessWidget {
         else ...[
           Card(
             child: Padding(
-              padding: const EdgeInsets.all(20),
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 100),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -1017,6 +1071,49 @@ class ReportsPage extends StatelessWidget {
             style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
           ),
           const SizedBox(height: 8),
+          if (expenseTotal > 0) ...[
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 20, 20, 100),
+                child: Center(
+                  child: Semantics(
+                    label: 'Diagram lingkaran pengeluaran per kategori',
+                    child: SizedBox.square(
+                      dimension: 200,
+                      child: CustomPaint(
+                        painter: _ExpenseDonutPainter(
+                          values: expenses.map((e) => e.value).toList(),
+                          colors: expenses
+                              .map((e) => _categoryColor(e.key))
+                              .toList(),
+                        ),
+                        child: Center(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Text(
+                                'Total pengeluaran',
+                                style: TextStyle(fontSize: 12),
+                              ),
+                              Text(
+                                money.format(expenseTotal),
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 14,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+          ],
           if (expenses.isEmpty)
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 20),
@@ -1043,6 +1140,39 @@ class ReportsPage extends StatelessWidget {
       ],
     );
   }
+}
+
+class _ExpenseDonutPainter extends CustomPainter {
+  const _ExpenseDonutPainter({required this.values, required this.colors});
+
+  final List<int> values;
+  final List<Color> colors;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final total = values.fold<int>(0, (sum, value) => sum + value);
+    if (total <= 0) return;
+    final center = size.center(Offset.zero);
+    final thickness = size.shortestSide * 0.18;
+    final rect = Rect.fromCircle(
+      center: center,
+      radius: (size.shortestSide - thickness) / 2,
+    );
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = thickness;
+    var angle = -math.pi / 2;
+    for (var i = 0; i < values.length; i++) {
+      if (values[i] <= 0) continue;
+      final sweep = values[i] / total * 2 * math.pi;
+      paint.color = colors[i];
+      canvas.drawArc(rect, angle, sweep, false, paint);
+      angle += sweep;
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _ExpenseDonutPainter oldDelegate) => true;
 }
 
 class _ReportLine extends StatelessWidget {
@@ -1235,7 +1365,7 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
         ),
       ),
       body: ListView(
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.fromLTRB(20, 20, 20, 100),
         children: [
           SegmentedButton<String>(
             segments: const [
@@ -1403,11 +1533,11 @@ class _ExchangeRatesPageState extends State<ExchangeRatesPage> {
   Widget build(BuildContext context) {
     final currency = context.watch<CurrencyProvider>();
     final rates = currency.rates;
-    const codes = ['IDR', 'EUR', 'SGD', 'JPY', 'GBP'];
+    const codes = ['USD', 'IDR', 'EUR', 'SGD', 'JPY'];
     return Scaffold(
       appBar: AppBar(title: const Text('Kurs mata uang')),
       body: ListView(
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.fromLTRB(20, 20, 20, 100),
         children: [
           Row(
             children: [
@@ -1512,15 +1642,11 @@ class SettingsPage extends StatelessWidget {
             value: settings.darkMode,
             onChanged: settings.setDarkMode,
           ),
+          const Divider(),
           const ListTile(
-            leading: Icon(Icons.notifications_outlined),
-            title: Text('Pengingat anggaran'),
-            subtitle: Text('Notifikasi akan disiapkan pada tahap Firebase'),
-          ),
-          const ListTile(
-            leading: Icon(Icons.cloud_outlined),
-            title: Text('Sinkronisasi'),
-            subtitle: Text('Data transaksi saat ini disimpan di perangkat'),
+            leading: Icon(Icons.phone_android_outlined),
+            title: Text('Penyimpanan lokal'),
+            subtitle: Text('Transaksi dan anggaran tersimpan di perangkat.'),
           ),
         ],
       ),
