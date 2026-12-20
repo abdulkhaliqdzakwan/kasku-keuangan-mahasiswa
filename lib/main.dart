@@ -31,6 +31,63 @@ Future<void> main() async {
   runApp(KasKuApp(database: database, preferences: preferences));
 }
 
+ThemeData kasKuTheme(Brightness brightness, {String? fontFamily}) {
+  final dark = brightness == Brightness.dark;
+  const teal = Color(0xFF087F8C);
+  final background = dark ? const Color(0xFF101C21) : const Color(0xFFEAF5F2);
+  final surface = dark ? const Color(0xFF182A30) : const Color(0xFFFCFFFE);
+  final outline = dark ? const Color(0xFF30464D) : const Color(0xFFCEE3DE);
+  final scheme = ColorScheme.fromSeed(seedColor: teal, brightness: brightness)
+      .copyWith(
+        surface: surface,
+        surfaceContainerLowest: background,
+        surfaceContainerLow: dark
+            ? const Color(0xFF14242A)
+            : const Color(0xFFF4FBF8),
+        surfaceContainer: dark
+            ? const Color(0xFF20343A)
+            : const Color(0xFFDEEFEA),
+        surfaceContainerHigh: dark
+            ? const Color(0xFF294149)
+            : const Color(0xFFD2E9E2),
+        primary: dark ? const Color(0xFF76DFCA) : teal,
+        onPrimary: dark ? const Color(0xFF00382F) : Colors.white,
+        secondary: dark ? const Color(0xFFE8BA72) : const Color(0xFF96601C),
+        onSecondary: dark ? const Color(0xFF382300) : Colors.white,
+        onSurface: dark ? const Color(0xFFE7F3F1) : const Color(0xFF172E30),
+        onSurfaceVariant: dark
+            ? const Color(0xFFA7BFC3)
+            : const Color(0xFF48635F),
+        outline: dark ? const Color(0xFF668187) : const Color(0xFF78928C),
+      );
+  return ThemeData(
+    fontFamily: fontFamily,
+    useMaterial3: true,
+    brightness: brightness,
+    colorScheme: scheme,
+    scaffoldBackgroundColor: background,
+    appBarTheme: AppBarTheme(
+      backgroundColor: surface,
+      foregroundColor: scheme.onSurface,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      centerTitle: false,
+    ),
+    cardTheme: CardThemeData(
+      color: surface,
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: BorderSide(color: outline),
+      ),
+    ),
+    navigationDrawerTheme: NavigationDrawerThemeData(
+      backgroundColor: surface,
+      indicatorColor: dark ? const Color(0xFF294B49) : const Color(0xFFCDEBE1),
+    ),
+  );
+}
+
 class KasKuApp extends StatelessWidget {
   const KasKuApp({
     super.key,
@@ -43,7 +100,6 @@ class KasKuApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const seed = Color(0xFF316BB5);
     return MultiProvider(
       providers: [
         ChangeNotifierProvider(create: (_) => FinanceProvider(database)),
@@ -57,32 +113,8 @@ class KasKuApp extends StatelessWidget {
         builder: (context, settings, _) => MaterialApp(
           title: 'KasKu',
           debugShowCheckedModeBanner: false,
-          theme: ThemeData(
-            useMaterial3: true,
-            colorScheme: ColorScheme.fromSeed(seedColor: seed),
-            scaffoldBackgroundColor: const Color(0xFFF1F5FB),
-            appBarTheme: const AppBarTheme(
-              backgroundColor: Color(0xFFF1F5FB),
-              surfaceTintColor: Colors.transparent,
-              elevation: 0,
-              centerTitle: false,
-            ),
-            cardTheme: CardThemeData(
-              color: Colors.white,
-              elevation: 0,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(20),
-                side: const BorderSide(color: Color(0xFFDDE6F2)),
-              ),
-            ),
-          ),
-          darkTheme: ThemeData(
-            useMaterial3: true,
-            colorScheme: ColorScheme.fromSeed(
-              seedColor: seed,
-              brightness: Brightness.dark,
-            ),
-          ),
+          theme: kasKuTheme(Brightness.light),
+          darkTheme: kasKuTheme(Brightness.dark),
           themeMode: settings.darkMode ? ThemeMode.dark : ThemeMode.light,
           home: const MainNavigation(),
         ),
@@ -178,7 +210,7 @@ class _MainNavigationState extends State<MainNavigation> {
               icon: Icon(_icons[i]),
               label: Text(_labels[i]),
             ),
-          const Padding(
+          Padding(
             padding: EdgeInsets.symmetric(horizontal: 24),
             child: Divider(),
           ),
@@ -240,11 +272,13 @@ class _BalanceHero extends StatelessWidget {
   Widget build(BuildContext context) => ClipRRect(
     borderRadius: BorderRadius.circular(24),
     child: DecoratedBox(
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFF387DC9), Color(0xFF254D96)],
+          colors: Theme.of(context).brightness == Brightness.dark
+              ? const [Color(0xFF116C66), Color(0xFF084741)]
+              : const [Color(0xFF08796F), Color(0xFF08554F)],
         ),
       ),
       child: Stack(
@@ -283,7 +317,7 @@ class _BalanceHero extends StatelessWidget {
               children: [
                 const Text(
                   'Saldo bersih',
-                  style: TextStyle(color: Color(0xFFDDEBFF), fontSize: 14),
+                  style: TextStyle(color: Color(0xFFDFF5EF), fontSize: 14),
                 ),
                 const SizedBox(height: 5),
                 Text(
@@ -339,7 +373,7 @@ class _HeroAmount extends StatelessWidget {
   Widget build(BuildContext context) => Row(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      Icon(icon, size: 18, color: const Color(0xFFD7E8FF)),
+      Icon(icon, size: 18, color: const Color(0xFFBEEBDD)),
       const SizedBox(width: 6),
       Expanded(
         child: Column(
@@ -347,7 +381,7 @@ class _HeroAmount extends StatelessWidget {
           children: [
             Text(
               label,
-              style: const TextStyle(color: Color(0xFFDDEBFF), fontSize: 12),
+              style: const TextStyle(color: Color(0xFFDFF5EF), fontSize: 12),
             ),
             const SizedBox(height: 3),
             Text(
@@ -478,16 +512,18 @@ class HomePage extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         if (finance.isLoading)
-          const Padding(
+          Padding(
             padding: EdgeInsets.symmetric(vertical: 20),
             child: Center(child: CircularProgressIndicator()),
           )
         else if (categoryTotals.isEmpty)
-          const Padding(
+          Padding(
             padding: EdgeInsets.symmetric(vertical: 12),
             child: Text(
               'Belum ada pengeluaran bulan ini.',
-              style: TextStyle(color: Color(0xFF69716B)),
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
             ),
           )
         else
@@ -509,11 +545,13 @@ class HomePage extends StatelessWidget {
         ),
         const SizedBox(height: 6),
         if (finance.transactions.isEmpty)
-          const Padding(
+          Padding(
             padding: EdgeInsets.symmetric(vertical: 12),
             child: Text(
               'Transaksi yang kamu catat akan muncul di sini.',
-              style: TextStyle(color: Color(0xFF69716B)),
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
             ),
           )
         else
@@ -805,7 +843,7 @@ class _TransactionsPageState extends State<TransactionsPage> {
         else if (finance.error != null)
           Text(finance.error!, style: const TextStyle(color: Colors.red))
         else if (filtered.isEmpty)
-          const Padding(
+          Padding(
             padding: EdgeInsets.symmetric(vertical: 40),
             child: Center(child: Text('Tidak ada transaksi yang cocok.')),
           )
@@ -885,19 +923,23 @@ class BudgetsPage extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 6),
-        const Text(
+        Text(
           'Realisasi dihitung dari transaksi pada bulan yang dipilih.',
-          style: TextStyle(color: Color(0xFF69716B)),
+          style: TextStyle(
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
         ),
         const SizedBox(height: 16),
         if (finance.isLoading)
           const Center(child: CircularProgressIndicator())
         else if (finance.budgets.isEmpty)
-          const Padding(
+          Padding(
             padding: EdgeInsets.symmetric(vertical: 28),
             child: Text(
               'Belum ada batas anggaran untuk bulan ini. Ketuk Tambah anggaran untuk menetapkan batas per kategori.',
-              style: TextStyle(color: Color(0xFF69716B)),
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
             ),
           )
         else
@@ -927,11 +969,14 @@ class BudgetsPage extends StatelessWidget {
                 (budget) => categoryNames[budget.categoryId] == name,
               ),
             ))
-          const Padding(
+          Padding(
             padding: EdgeInsets.only(top: 16),
             child: Text(
               'Ada transaksi pada kategori yang belum diberi batas anggaran.',
-              style: TextStyle(color: Color(0xFF69716B), fontSize: 12),
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                fontSize: 12,
+              ),
             ),
           ),
       ],
@@ -1298,11 +1343,13 @@ class ReportsPage extends StatelessWidget {
             const SizedBox(height: 8),
           ],
           if (expenses.isEmpty)
-            const Padding(
+            Padding(
               padding: EdgeInsets.symmetric(vertical: 20),
               child: Text(
                 'Belum ada pengeluaran pada bulan ini.',
-                style: TextStyle(color: Color(0xFF69716B)),
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
               ),
             )
           else
@@ -1609,19 +1656,27 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
           if (_currencyCode != 'IDR') ...[
             const SizedBox(height: 8),
             if (currencyState.isLoading)
-              const Text(
+              Text(
                 'Memuat kurs…',
-                style: TextStyle(color: Color(0xFF69716B)),
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
               )
             else if (currencyState.rates != null)
               Text(
                 'Perkiraan: ${_moneyFormatter('IDR').format(((double.tryParse(_amountController.text.trim().replaceAll(',', '.')) ?? 0) * currencyState.rates!.rate(_currencyCode, 'IDR')).round())} · kurs diperbarui ${DateFormat('d MMM yyyy HH:mm', 'id_ID').format(currencyState.rates!.lastUpdated.toLocal())}${currencyState.rates!.isStale ? ' · cache offline' : ''}',
-                style: const TextStyle(color: Color(0xFF69716B), fontSize: 12),
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  fontSize: 12,
+                ),
               )
             else
               Text(
                 currencyState.error ?? 'Kurs akan dimuat saat tersedia.',
-                style: const TextStyle(color: Color(0xFF69716B), fontSize: 12),
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  fontSize: 12,
+                ),
               ),
             TextButton.icon(
               onPressed: () =>
@@ -1741,7 +1796,7 @@ class _ExchangeRatesPageState extends State<ExchangeRatesPage> {
           ),
           const SizedBox(height: 8),
           if (currency.isLoading && rates == null)
-            const Padding(
+            Padding(
               padding: EdgeInsets.all(28),
               child: Center(child: CircularProgressIndicator()),
             )
@@ -1784,13 +1839,19 @@ class _ExchangeRatesPageState extends State<ExchangeRatesPage> {
                 ),
             Text(
               'Diperbarui ${DateFormat('d MMM yyyy HH:mm', 'id_ID').format(rates.lastUpdated.toLocal())}',
-              style: const TextStyle(color: Color(0xFF69716B), fontSize: 12),
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                fontSize: 12,
+              ),
             ),
           ],
           const SizedBox(height: 20),
-          const Text(
+          Text(
             'Kurs bersifat indikatif dan diperbarui oleh penyedia secara berkala.',
-            style: TextStyle(color: Color(0xFF69716B), fontSize: 12),
+            style: TextStyle(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+              fontSize: 12,
+            ),
           ),
           TextButton.icon(
             onPressed: () =>

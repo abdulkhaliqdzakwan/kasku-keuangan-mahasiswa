@@ -93,18 +93,18 @@ void main() {
         ],
         child: RepaintBoundary(
           key: boundary,
-          child: MaterialApp(
-            debugShowCheckedModeBanner: false,
-            theme: ThemeData(
-              useMaterial3: true,
-              fontFamily: 'PreviewSegoe',
-              colorScheme: ColorScheme.fromSeed(
-                seedColor: const Color(0xFF316BB5),
+          child: ListenableBuilder(
+            listenable: settings,
+            builder: (context, _) => MaterialApp(
+              debugShowCheckedModeBanner: false,
+              theme: kasKuTheme(Brightness.light, fontFamily: 'PreviewSegoe'),
+              darkTheme: kasKuTheme(
+                Brightness.dark,
+                fontFamily: 'PreviewSegoe',
               ),
-              scaffoldBackgroundColor: const Color(0xFFF1F5FB),
-              cardTheme: const CardThemeData(color: Colors.white, elevation: 0),
+              themeMode: settings.darkMode ? ThemeMode.dark : ThemeMode.light,
+              home: const MainNavigation(),
             ),
-            home: const MainNavigation(),
           ),
         ),
       ),
@@ -141,6 +141,11 @@ void main() {
     await tester.tap(find.text('Tema gelap'));
     await tester.pumpAndSettle();
     expect(settings.darkMode, isTrue);
+    await tester.tapAt(const Offset(380, 400));
+    await preview('dark-home');
+    await tester.tap(find.byTooltip('Buka menu'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Tema gelap'));
     await tester.tap(find.text('Tema gelap'));
     await tester.pumpAndSettle();
     expect(settings.darkMode, isFalse);
