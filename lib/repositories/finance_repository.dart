@@ -32,4 +32,9 @@ class FinanceRepository {
   Future<int> saveBudget(BudgetRecord budget) => _database.saveBudget(budget);
 
   Future<int> deleteBudget(int id) => _database.deleteBudget(id);
+  Future<int> addCategory(String name, String type) =>
+      _database.addCategory(name, type);
+  Future<Map<String, Object?>> exportData() => _database.exportData();
+  Future<void> restoreData(Map<String, dynamic> data) =>
+      _database.restoreData(data);
 }

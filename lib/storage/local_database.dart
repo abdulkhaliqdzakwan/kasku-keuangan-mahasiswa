@@ -138,6 +138,62 @@ class LocalDatabase {
   Future<int> deleteBudget(int id) =>
       _database.delete('budgets', where: 'id = ?', whereArgs: [id]);
 
+  Future<int> addCategory(String name, String type) async {
+    final clean = name.trim();
+    if (clean.isEmpty ||
+        clean.length > 50 ||
+        !['income', 'expense'].contains(type)) {
+      throw ArgumentError('Nama atau jenis kategori tidak valid.');
+    }
+    final existing = await _database.query(
+      'categories',
+      where: 'LOWER(name) = LOWER(?) AND type = ?',
+      whereArgs: [clean, type],
+    );
+    if (existing.isNotEmpty) throw ArgumentError('Kategori sudah ada.');
+    return _database.insert('categories', {
+      'name': clean,
+      'type': type,
+      'icon_key': 'more',
+      'is_default': 0,
+    });
+  }
+
+  Future<Map<String, Object?>> exportData() async => {
+    'version': 1,
+    'categories': await _database.query('categories'),
+    'transactions': await _database.query('transactions'),
+    'budgets': await _database.query('budgets'),
+  };
+
+  Future<void> restoreData(Map<String, dynamic> data) async {
+    if (data['version'] != 1) {
+      throw const FormatException('Versi cadangan tidak didukung.');
+    }
+    final tables = <String, List<Map<String, Object?>>>{};
+    for (final name in ['categories', 'transactions', 'budgets']) {
+      final rows = data[name];
+      if (rows is! List) throw const FormatException('Cadangan tidak lengkap.');
+      tables[name] = rows
+          .map((row) => Map<String, Object?>.from(row as Map))
+          .toList();
+    }
+    await _database.transaction((txn) async {
+      await txn.delete('budgets');
+      await txn.delete('transactions');
+      await txn.delete('categories');
+      for (final name in ['categories', 'transactions', 'budgets']) {
+        for (final row in tables[name]!) {
+          await txn.insert(
+            name,
+            row,
+            conflictAlgorithm: ConflictAlgorithm.abort,
+          );
+        }
+      }
+    });
+  }
+
   Future<void> close() => _database.close();
 }
 

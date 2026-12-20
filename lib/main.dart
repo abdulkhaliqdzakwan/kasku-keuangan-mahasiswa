@@ -1,3 +1,7 @@
+import 'dart:convert';
+
+import 'package:flutter/services.dart';
+
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -610,12 +614,26 @@ Future<bool> _confirmDelete(BuildContext context, String message) async =>
     ) ??
     false;
 
-class TransactionsPage extends StatelessWidget {
+class TransactionsPage extends StatefulWidget {
   const TransactionsPage({super.key});
+  @override
+  State<TransactionsPage> createState() => _TransactionsPageState();
+}
+
+class _TransactionsPageState extends State<TransactionsPage> {
+  String _query = '';
+  int? _category;
   @override
   Widget build(BuildContext context) {
     final finance = context.watch<FinanceProvider>();
     final title = DateFormat('MMMM yyyy', 'id_ID').format(finance.month);
+    final filtered = finance.transactions.where((item) {
+      final query = _query.trim().toLowerCase();
+      return (_category == null || item.categoryId == _category) &&
+          (query.isEmpty ||
+              item.note.toLowerCase().contains(query) ||
+              item.categoryName.toLowerCase().contains(query));
+    }).toList();
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 20, 20, 100),
       children: [
@@ -647,17 +665,42 @@ class TransactionsPage extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 12),
+        TextField(
+          decoration: const InputDecoration(
+            hintText: 'Cari catatan atau kategori',
+            prefixIcon: Icon(Icons.search),
+            border: OutlineInputBorder(),
+          ),
+          onChanged: (value) => setState(() => _query = value),
+        ),
+        const SizedBox(height: 10),
+        DropdownButtonFormField<int>(
+          initialValue: _category ?? 0,
+          decoration: const InputDecoration(
+            labelText: 'Kategori',
+            border: OutlineInputBorder(),
+          ),
+          items: [
+            const DropdownMenuItem(value: 0, child: Text('Semua kategori')),
+            ...finance.categories.map(
+              (c) => DropdownMenuItem(value: c.id, child: Text(c.name)),
+            ),
+          ],
+          onChanged: (value) =>
+              setState(() => _category = value == 0 ? null : value),
+        ),
+        const SizedBox(height: 12),
         if (finance.isLoading)
           const Center(child: CircularProgressIndicator())
         else if (finance.error != null)
           Text(finance.error!, style: const TextStyle(color: Colors.red))
-        else if (finance.transactions.isEmpty)
+        else if (filtered.isEmpty)
           const Padding(
             padding: EdgeInsets.symmetric(vertical: 40),
-            child: Center(child: Text('Belum ada transaksi di bulan ini.')),
+            child: Center(child: Text('Tidak ada transaksi yang cocok.')),
           )
         else
-          ...finance.transactions.map(
+          ...filtered.map(
             (item) => Dismissible(
               key: ValueKey(item.id),
               direction: DismissDirection.endToStart,
@@ -852,6 +895,14 @@ class _BudgetRow extends StatelessWidget {
                   color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
               ),
+              if (!exceeded)
+                Text(
+                  'Sisa ${money.format(limit - spent)}',
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.primary,
+                    fontSize: 12,
+                  ),
+                ),
               if (exceeded)
                 Text(
                   'Melebihi ${money.format(spent - limit)}',
@@ -1039,7 +1090,7 @@ class ReportsPage extends StatelessWidget {
         else ...[
           Card(
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 20, 20, 100),
+              padding: const EdgeInsets.all(20),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -1066,6 +1117,28 @@ class ReportsPage extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 16),
+          FutureBuilder<int>(
+            future: finance.previousMonthExpenses(),
+            builder: (context, snapshot) {
+              if (!snapshot.hasData || snapshot.data == 0) {
+                return const SizedBox.shrink();
+              }
+              final previous = snapshot.data!;
+              final change = (expenseTotal - previous) / previous * 100;
+              final description = change == 0
+                  ? 'Sama dengan bulan lalu'
+                  : '${change.abs().toStringAsFixed(1)}% ${change > 0 ? 'lebih tinggi' : 'lebih rendah'} dari bulan lalu';
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Text(
+                  description,
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              );
+            },
+          ),
           const Text(
             'Pengeluaran per kategori',
             style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
@@ -1074,7 +1147,7 @@ class ReportsPage extends StatelessWidget {
           if (expenseTotal > 0) ...[
             Card(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 20, 20, 100),
+                padding: const EdgeInsets.all(20),
                 child: Center(
                   child: Semantics(
                     label: 'Diagram lingkaran pengeluaran per kategori',
@@ -1642,6 +1715,24 @@ class SettingsPage extends StatelessWidget {
             value: settings.darkMode,
             onChanged: settings.setDarkMode,
           ),
+          ListTile(
+            leading: const Icon(Icons.category_outlined),
+            title: const Text('Kategori'),
+            subtitle: const Text('Kelola kategori tambahan'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push<void>(
+              MaterialPageRoute(builder: (_) => const CategoriesPage()),
+            ),
+          ),
+          ListTile(
+            leading: const Icon(Icons.backup_outlined),
+            title: const Text('Cadangan data'),
+            subtitle: const Text('Salin atau pulihkan data dari cadangan'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(
+              context,
+            ).push<void>(MaterialPageRoute(builder: (_) => const BackupPage())),
+          ),
           const Divider(),
           const ListTile(
             leading: Icon(Icons.phone_android_outlined),
@@ -1652,4 +1743,217 @@ class SettingsPage extends StatelessWidget {
       ),
     );
   }
+}
+
+class CategoriesPage extends StatelessWidget {
+  const CategoriesPage({super.key});
+
+  Future<void> _add(BuildContext context) async {
+    final controller = TextEditingController();
+    var type = 'expense';
+    String? error;
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, update) => AlertDialog(
+          title: const Text('Tambah kategori'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                DropdownButtonFormField<String>(
+                  initialValue: type,
+                  decoration: const InputDecoration(labelText: 'Jenis'),
+                  items: const [
+                    DropdownMenuItem(
+                      value: 'expense',
+                      child: Text('Pengeluaran'),
+                    ),
+                    DropdownMenuItem(value: 'income', child: Text('Pemasukan')),
+                  ],
+                  onChanged: (value) => update(() => type = value!),
+                ),
+                TextField(
+                  controller: controller,
+                  maxLength: 50,
+                  decoration: InputDecoration(
+                    labelText: 'Nama kategori',
+                    errorText: error,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Batal'),
+            ),
+            FilledButton(
+              onPressed: () async {
+                try {
+                  await context.read<FinanceProvider>().addCategory(
+                    controller.text,
+                    type,
+                  );
+                  if (dialogContext.mounted) Navigator.pop(dialogContext);
+                } catch (_) {
+                  if (dialogContext.mounted) {
+                    update(
+                      () => error = 'Nama kosong atau kategori sudah ada.',
+                    );
+                  }
+                }
+              },
+              child: const Text('Simpan'),
+            ),
+          ],
+        ),
+      ),
+    );
+    controller.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final categories = context.watch<FinanceProvider>().categories;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Kategori')),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () => _add(context),
+        icon: const Icon(Icons.add),
+        label: const Text('Tambah kategori'),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 100),
+        children: [
+          for (final type in ['expense', 'income']) ...[
+            Padding(
+              padding: const EdgeInsets.only(top: 12, bottom: 6),
+              child: Text(
+                type == 'expense' ? 'Pengeluaran' : 'Pemasukan',
+                style: const TextStyle(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 17,
+                ),
+              ),
+            ),
+            for (final c in categories.where((c) => c.type == type))
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: Icon(
+                  _categoryIcon(c.name),
+                  color: _categoryColor(c.name),
+                ),
+                title: Text(c.name),
+              ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class BackupPage extends StatefulWidget {
+  const BackupPage({super.key});
+  @override
+  State<BackupPage> createState() => _BackupPageState();
+}
+
+class _BackupPageState extends State<BackupPage> {
+  final _input = TextEditingController();
+  @override
+  void dispose() {
+    _input.dispose();
+    super.dispose();
+  }
+
+  void _message(String message) {
+    if (mounted) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(message)));
+    }
+  }
+
+  Future<void> _copy() async {
+    try {
+      final data = await context.read<FinanceProvider>().exportData();
+      await Clipboard.setData(ClipboardData(text: jsonEncode(data)));
+      _message('Cadangan disalin. Simpan di tempat yang kamu pilih.');
+    } catch (_) {
+      _message('Cadangan gagal dibuat.');
+    }
+  }
+
+  Future<void> _restore() async {
+    try {
+      final data = jsonDecode(_input.text) as Map<String, dynamic>;
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Pulihkan cadangan?'),
+          content: const Text(
+            'Data lokal saat ini akan diganti dengan isi cadangan.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Batal'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Pulihkan'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true || !mounted) return;
+      await context.read<FinanceProvider>().restoreData(data);
+      _input.clear();
+      _message('Data berhasil dipulihkan.');
+    } catch (_) {
+      _message('Cadangan tidak valid atau gagal dipulihkan.');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Cadangan data')),
+    body: ListView(
+      padding: const EdgeInsets.all(20),
+      children: [
+        const Text(
+          'Salin cadangan',
+          style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: 8),
+        const Text(
+          'Salin data transaksi, kategori, dan anggaran sebagai teks JSON. Simpan di tempat yang aman atau pindahkan ke perangkat lain.',
+        ),
+        const SizedBox(height: 12),
+        OutlinedButton.icon(
+          onPressed: _copy,
+          icon: const Icon(Icons.copy),
+          label: const Text('Salin cadangan'),
+        ),
+        const Divider(height: 32),
+        const Text(
+          'Pulihkan data',
+          style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: 8),
+        TextField(
+          controller: _input,
+          minLines: 4,
+          maxLines: 8,
+          decoration: const InputDecoration(
+            labelText: 'Tempel teks cadangan',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        const SizedBox(height: 12),
+        FilledButton(onPressed: _restore, child: const Text('Pulihkan data')),
+      ],
+    ),
+  );
 }

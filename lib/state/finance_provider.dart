@@ -37,6 +37,32 @@ class FinanceProvider extends ChangeNotifier {
 
   int get balance => incomeTotal - expenseTotal;
 
+  Future<int> previousMonthExpenses() async {
+    final month = _month;
+    final rows = await _repository.getTransactions(
+      from: DateTime(month.year, month.month - 1),
+      until: month,
+    );
+    return rows
+        .where((item) => !item.isIncome)
+        .fold<int>(
+          0,
+          (sum, item) => sum + (item.baseAmountMinor ?? item.amountMinor),
+        );
+  }
+
+  Future<void> addCategory(String name, String type) async {
+    await _repository.addCategory(name, type);
+    await loadMonth(_month);
+  }
+
+  Future<Map<String, Object?>> exportData() => _repository.exportData();
+
+  Future<void> restoreData(Map<String, dynamic> data) async {
+    await _repository.restoreData(data);
+    await loadMonth(_month);
+  }
+
   Map<String, int> get expensesByCategory {
     final totals = <String, int>{};
     for (final transaction in _transactions.where((item) => !item.isIncome)) {
