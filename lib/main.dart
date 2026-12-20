@@ -43,7 +43,7 @@ class KasKuApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const seed = Color(0xFF246B5A);
+    const seed = Color(0xFF316BB5);
     return MultiProvider(
       providers: [
         ChangeNotifierProvider(create: (_) => FinanceProvider(database)),
@@ -60,9 +60,9 @@ class KasKuApp extends StatelessWidget {
           theme: ThemeData(
             useMaterial3: true,
             colorScheme: ColorScheme.fromSeed(seedColor: seed),
-            scaffoldBackgroundColor: const Color(0xFFF8F8F5),
+            scaffoldBackgroundColor: const Color(0xFFF1F5FB),
             appBarTheme: const AppBarTheme(
-              backgroundColor: Color(0xFFF8F8F5),
+              backgroundColor: Color(0xFFF1F5FB),
               surfaceTintColor: Colors.transparent,
               elevation: 0,
               centerTitle: false,
@@ -71,8 +71,8 @@ class KasKuApp extends StatelessWidget {
               color: Colors.white,
               elevation: 0,
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
-                side: const BorderSide(color: Color(0xFFE8E8E1)),
+                borderRadius: BorderRadius.circular(20),
+                side: const BorderSide(color: Color(0xFFDDE6F2)),
               ),
             ),
           ),
@@ -201,6 +201,145 @@ class _MainNavigationState extends State<MainNavigation> {
   }
 }
 
+class _BalanceHero extends StatelessWidget {
+  const _BalanceHero({
+    required this.balance,
+    required this.income,
+    required this.expense,
+  });
+  final String balance;
+  final String income;
+  final String expense;
+
+  @override
+  Widget build(BuildContext context) => ClipRRect(
+    borderRadius: BorderRadius.circular(24),
+    child: DecoratedBox(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF387DC9), Color(0xFF254D96)],
+        ),
+      ),
+      child: Stack(
+        children: [
+          Positioned(
+            top: -45,
+            right: -35,
+            child: Container(
+              width: 150,
+              height: 150,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: Colors.white.withValues(alpha: .07),
+              ),
+            ),
+          ),
+          Positioned(
+            top: -20,
+            right: -15,
+            child: Container(
+              width: 85,
+              height: 85,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: Colors.white.withValues(alpha: .14),
+                  width: 1.5,
+                ),
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Saldo bersih',
+                  style: TextStyle(color: Color(0xFFDDEBFF), fontSize: 14),
+                ),
+                const SizedBox(height: 5),
+                Text(
+                  balance,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 32,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -1,
+                  ),
+                ),
+                const SizedBox(height: 18),
+                Container(height: 1, color: Colors.white24),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _HeroAmount(
+                        label: 'Pemasukan',
+                        amount: income,
+                        icon: Icons.south_west_rounded,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: _HeroAmount(
+                        label: 'Pengeluaran',
+                        amount: expense,
+                        icon: Icons.north_east_rounded,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+class _HeroAmount extends StatelessWidget {
+  const _HeroAmount({
+    required this.label,
+    required this.amount,
+    required this.icon,
+  });
+  final String label;
+  final String amount;
+  final IconData icon;
+  @override
+  Widget build(BuildContext context) => Row(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Icon(icon, size: 18, color: const Color(0xFFD7E8FF)),
+      const SizedBox(width: 6),
+      Expanded(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              label,
+              style: const TextStyle(color: Color(0xFFDDEBFF), fontSize: 12),
+            ),
+            const SizedBox(height: 3),
+            Text(
+              amount,
+              style: const TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.w700,
+                fontSize: 15,
+              ),
+            ),
+          ],
+        ),
+      ),
+    ],
+  );
+}
+
 class HomePage extends StatelessWidget {
   const HomePage({
     super.key,
@@ -235,7 +374,7 @@ class HomePage extends StatelessWidget {
             ),
             TextButton.icon(
               style: TextButton.styleFrom(
-                foregroundColor: const Color(0xFF4C554F),
+                foregroundColor: Theme.of(context).colorScheme.primary,
               ),
               onPressed: () async {
                 final selected = await showDatePicker(
@@ -255,61 +394,46 @@ class HomePage extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 12),
-        const Text(
-          'Saldo bersih',
-          style: TextStyle(color: Color(0xFF69716B), fontSize: 13),
-        ),
-        const SizedBox(height: 2),
-        Text(
-          money.format(finance.balance),
-          style: TextStyle(
-            fontSize: 34,
-            fontWeight: FontWeight.w700,
-            letterSpacing: -1.2,
-          ),
-        ),
-        const SizedBox(height: 16),
-        Row(
-          children: [
-            Expanded(
-              child: _BalanceItem(
-                label: 'Masuk',
-                amount: money.format(finance.incomeTotal),
-                icon: Icons.south_west_rounded,
-              ),
-            ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: _BalanceItem(
-                label: 'Keluar',
-                amount: money.format(finance.expenseTotal),
-                icon: Icons.north_east_rounded,
-              ),
-            ),
-          ],
+        _BalanceHero(
+          balance: money.format(finance.balance),
+          income: money.format(finance.incomeTotal),
+          expense: money.format(finance.expenseTotal),
         ),
         const SizedBox(height: 24),
-        Row(
-          children: [
-            const Expanded(
-              child: Text(
-                'Anggaran bulanan',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-              ),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Expanded(
+                      child: Text(
+                        'Anggaran bulanan',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: onOpenBudgets,
+                      child: Text(finance.budgets.isEmpty ? 'Atur' : 'Kelola'),
+                    ),
+                  ],
+                ),
+                Text(
+                  finance.budgets.isEmpty
+                      ? 'Belum ada anggaran bulan ini.'
+                      : '${finance.budgets.length} kategori · Total batas ${money.format(finance.budgets.fold<int>(0, (sum, item) => sum + item.limitMinor))}',
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    fontSize: 13,
+                  ),
+                ),
+              ],
             ),
-            TextButton(
-              onPressed: onOpenBudgets,
-              child: Text(finance.budgets.isEmpty ? 'Atur' : 'Kelola'),
-            ),
-          ],
-        ),
-        Text(
-          finance.budgets.isEmpty
-              ? 'Belum ada anggaran bulan ini.'
-              : '${finance.budgets.length} kategori · Total batas ${money.format(finance.budgets.fold<int>(0, (sum, item) => sum + item.limitMinor))}',
-          style: TextStyle(
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
-            fontSize: 13,
           ),
         ),
         const SizedBox(height: 24),
@@ -429,45 +553,6 @@ Widget _transactionTile(
 int _currencyDigits(String currency) =>
     const {'IDR', 'JPY', 'KRW', 'VND'}.contains(currency) ? 0 : 2;
 int _minorUnit(String currency) => _currencyDigits(currency) == 0 ? 1 : 100;
-
-class _BalanceItem extends StatelessWidget {
-  const _BalanceItem({
-    required this.label,
-    required this.amount,
-    required this.icon,
-  });
-  final String label;
-  final String amount;
-  final IconData icon;
-
-  @override
-  Widget build(BuildContext context) => Row(
-    children: [
-      Icon(icon, color: const Color(0xFF246B5A), size: 17),
-      const SizedBox(width: 7),
-      Expanded(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              label,
-              style: const TextStyle(color: Color(0xFF69716B), fontSize: 12),
-            ),
-            const SizedBox(height: 3),
-            Text(
-              amount,
-              style: const TextStyle(
-                color: Color(0xFF252B27),
-                fontWeight: FontWeight.w700,
-                fontSize: 13,
-              ),
-            ),
-          ],
-        ),
-      ),
-    ],
-  );
-}
 
 class _CategoryRow extends StatelessWidget {
   const _CategoryRow({
@@ -853,7 +938,7 @@ class _BudgetRow extends StatelessWidget {
     final money = _moneyFormatter('IDR');
     return Card(
       child: InkWell(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(20),
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 14, 8, 14),

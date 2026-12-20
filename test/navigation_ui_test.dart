@@ -99,9 +99,9 @@ void main() {
               useMaterial3: true,
               fontFamily: 'PreviewSegoe',
               colorScheme: ColorScheme.fromSeed(
-                seedColor: const Color(0xFF246B5A),
+                seedColor: const Color(0xFF316BB5),
               ),
-              scaffoldBackgroundColor: const Color(0xFFF8F8F5),
+              scaffoldBackgroundColor: const Color(0xFFF1F5FB),
               cardTheme: const CardThemeData(color: Colors.white, elevation: 0),
             ),
             home: const MainNavigation(),
