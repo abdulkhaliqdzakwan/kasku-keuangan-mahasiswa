@@ -125,33 +125,53 @@ void main() {
       });
     }
 
+    Future<void> navigate(String label) async {
+      await tester.tap(find.byTooltip('Buka menu'));
+      await tester.pumpAndSettle();
+      final destination = find.text(label).last;
+      await tester.ensureVisible(destination);
+      await tester.tap(destination);
+      await tester.pumpAndSettle();
+    }
+
     await preview('home');
+    await tester.tap(find.byTooltip('Buka menu'));
+    await preview('menu');
+    await tester.ensureVisible(find.text('Tema gelap'));
+    await tester.tap(find.text('Tema gelap'));
+    await tester.pumpAndSettle();
+    expect(settings.darkMode, isTrue);
+    await tester.tap(find.text('Tema gelap'));
+    await tester.pumpAndSettle();
+    expect(settings.darkMode, isFalse);
+    await tester.tapAt(const Offset(380, 400));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Lihat laporan'));
     await preview('reports');
     expect(find.text('Total pengeluaran'), findsOneWidget);
-    await tester.tap(find.text('Transaksi').first);
+    await navigate('Transaksi');
     await preview('transactions');
     expect(find.text('Makan siang'), findsOneWidget);
-    await tester.tap(find.text('Anggaran').first);
+    await navigate('Anggaran');
     await preview('budgets');
     await tester.tap(find.text('Tambah anggaran'));
     await tester.pumpAndSettle();
     expect(find.text('Atur anggaran'), findsOneWidget);
     await tester.tap(find.text('Batal'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Beranda'));
+    await navigate('Beranda');
     await tester.pumpAndSettle();
     await tester.tap(find.text('Catat transaksi'));
     await preview('transaction-form');
     expect(find.text('Catat transaksi'), findsOneWidget);
     await tester.pageBack();
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Pengaturan'));
+    await navigate('Pengaturan');
     await preview('settings');
     expect(find.text('Tema gelap'), findsOneWidget);
     await tester.pageBack();
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Kurs mata uang'));
+    await navigate('Kurs mata uang');
     await preview('exchange-rates');
     expect(find.text('Kurs terhadap USD'), findsOneWidget);
     await tester.pageBack();

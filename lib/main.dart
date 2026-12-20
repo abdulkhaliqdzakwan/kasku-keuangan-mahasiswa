@@ -100,18 +100,26 @@ class MainNavigation extends StatefulWidget {
 
 class _MainNavigationState extends State<MainNavigation> {
   int _selectedIndex = 0;
+  final _scaffoldKey = GlobalKey<ScaffoldState>();
 
-  List<Widget> get _pages => <Widget>[
+  static const _titles = ['KasKu', 'Transaksi', 'Anggaran', 'Laporan'];
+  static const _labels = ['Beranda', 'Transaksi', 'Anggaran', 'Laporan'];
+  static const _icons = [
+    Icons.home_outlined,
+    Icons.receipt_long_outlined,
+    Icons.savings_outlined,
+    Icons.pie_chart_outline_rounded,
+  ];
+
+  List<Widget> get _pages => [
     HomePage(
       onOpenReports: () => setState(() => _selectedIndex = 3),
       onOpenBudgets: () => setState(() => _selectedIndex = 2),
     ),
-    TransactionsPage(),
-    BudgetsPage(),
-    ReportsPage(),
+    const TransactionsPage(),
+    const BudgetsPage(),
+    const ReportsPage(),
   ];
-
-  static const _titles = ['KasKu', 'Transaksi', 'Anggaran', 'Laporan'];
 
   Future<void> _openAddTransaction() async {
     await Navigator.of(
@@ -126,10 +134,22 @@ class _MainNavigationState extends State<MainNavigation> {
     );
   }
 
+  void _openPage(Widget page) {
+    Navigator.of(context).pop();
+    Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) => page));
+  }
+
   @override
   Widget build(BuildContext context) {
+    final settings = context.watch<SettingsProvider>();
     return Scaffold(
+      key: _scaffoldKey,
       appBar: AppBar(
+        leading: IconButton(
+          tooltip: 'Buka menu',
+          icon: const Icon(Icons.menu_rounded),
+          onPressed: () => _scaffoldKey.currentState?.openDrawer(),
+        ),
         title: Text(
           _titles[_selectedIndex],
           style: const TextStyle(
@@ -137,24 +157,57 @@ class _MainNavigationState extends State<MainNavigation> {
             letterSpacing: -.3,
           ),
         ),
-        actions: [
-          if (_selectedIndex == 0) ...[
-            IconButton(
-              tooltip: 'Kurs mata uang',
-              onPressed: () => Navigator.of(context).push<void>(
-                MaterialPageRoute(builder: (_) => const ExchangeRatesPage()),
-              ),
-              icon: const Icon(Icons.currency_exchange_rounded),
+      ),
+      drawer: NavigationDrawer(
+        selectedIndex: _selectedIndex,
+        onDestinationSelected: (index) {
+          Navigator.of(context).pop();
+          setState(() => _selectedIndex = index);
+        },
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(28, 24, 16, 20),
+            child: Text(
+              'KasKu',
+              style: Theme.of(context).textTheme.headlineSmall
+                  ?.copyWith(fontWeight: FontWeight.w700),
             ),
-            IconButton(
-              tooltip: 'Pengaturan',
-              onPressed: () => Navigator.of(context).push<void>(
-                MaterialPageRoute(builder: (_) => const SettingsPage()),
-              ),
-              icon: const Icon(Icons.settings_outlined),
+          ),
+          for (var i = 0; i < _labels.length; i++)
+            NavigationDrawerDestination(
+              icon: Icon(_icons[i]),
+              label: Text(_labels[i]),
             ),
-            const SizedBox(width: 4),
-          ],
+          const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 24),
+            child: Divider(),
+          ),
+          ListTile(
+            leading: const Icon(Icons.category_outlined),
+            title: const Text('Kategori'),
+            onTap: () => _openPage(const CategoriesPage()),
+          ),
+          ListTile(
+            leading: const Icon(Icons.backup_outlined),
+            title: const Text('Cadangan data'),
+            onTap: () => _openPage(const BackupPage()),
+          ),
+          ListTile(
+            leading: const Icon(Icons.currency_exchange_rounded),
+            title: const Text('Kurs mata uang'),
+            onTap: () => _openPage(const ExchangeRatesPage()),
+          ),
+          ListTile(
+            leading: const Icon(Icons.settings_outlined),
+            title: const Text('Pengaturan'),
+            onTap: () => _openPage(const SettingsPage()),
+          ),
+          SwitchListTile(
+            secondary: const Icon(Icons.dark_mode_outlined),
+            title: const Text('Tema gelap'),
+            value: settings.darkMode,
+            onChanged: settings.setDarkMode,
+          ),
         ],
       ),
       body: SafeArea(child: _pages[_selectedIndex]),
@@ -167,36 +220,8 @@ class _MainNavigationState extends State<MainNavigation> {
               label: Text(
                 _selectedIndex == 2 ? 'Tambah anggaran' : 'Catat transaksi',
               ),
-              elevation: 2,
             )
           : null,
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _selectedIndex,
-        onDestinationSelected: (index) =>
-            setState(() => _selectedIndex = index),
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.home_outlined),
-            selectedIcon: Icon(Icons.home_rounded),
-            label: 'Beranda',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.receipt_long_outlined),
-            selectedIcon: Icon(Icons.receipt_long_rounded),
-            label: 'Transaksi',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.savings_outlined),
-            selectedIcon: Icon(Icons.savings_rounded),
-            label: 'Anggaran',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.pie_chart_outline_rounded),
-            selectedIcon: Icon(Icons.pie_chart_rounded),
-            label: 'Laporan',
-          ),
-        ],
-      ),
     );
   }
 }
