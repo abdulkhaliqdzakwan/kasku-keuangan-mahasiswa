@@ -16,8 +16,8 @@ KasKu adalah aplikasi Flutter Android untuk membantu mahasiswa mencatat pemasuka
 - Anggaran bulanan dapat dibuat, diedit, dan dihapus; realisasi serta laporan dihitung dari transaksi bulan terpilih.
 - Kurs menggunakan Open Access ExchangeRate-API tanpa API key; kurs di-cache lokal sampai jadwal pembaruan berikutnya dan cache dipakai saat offline.
 - Nominal asing disimpan bersama kurs dan nilai ekuivalen IDR yang digunakan untuk ringkasan.
-- Firebase project `kasku-cd0a0` sudah dibuat; aplikasi Android terdaftar dan konfigurasi FlutterFire sudah dihasilkan serta diinisialisasi dengan `firebase_core`. Firebase Authentication, Firestore sync, dan deploy Security Rules masih tahap berikutnya.
-- Tahap berikut: Firebase Authentication, Firestore sync, FCM, perluasan tes UI/integration, dan build release.
+
+
 
 ## Teknologi
 
@@ -65,12 +65,18 @@ Jumlah disimpan sebagai integer rupiah untuk menghindari error floating point. T
 
 ## Catatan keamanan
 
-Jangan memasukkan kata sandi, file keystore, `key.properties`, atau access token/kredensial privat Firebase ke repository. FlutterFire Android belum dikonfigurasi.
+Jangan memasukkan kata sandi, file keystore, `key.properties`, atau access token/kredensial privat Firebase ke repository.
 
 ## Keluaran Minggu 1
 
 - Proposal: `output/pdf/proposal-kasku-minggu-1.pdf` (dua halaman).
 - User story, rancangan model SQLite/Firestore, serta status check-off: `docs/week-1/requirements.md`.
 - Lima wireframe: `docs/week-1/wireframes.md`.
-- Aturan dasar Firestore: `firestore.rules` (belum diterapkan pada proyek cloud).
-- Firebase project `kasku-cd0a0` sudah dibuat; FlutterFire configure masih menunggu autentikasi Firebase CLI pemilik akun.
+
+
+
+## Akun dan sinkronisasi
+
+Gunakan **Belum punya akun? Daftar** dengan email dan kata sandi. Untuk pemulihan, masukkan email dan pilih **Lupa kata sandi?**. Ketuk email di menu samping untuk keluar saat online. Tombol **Buka data lokal perangkat** membuka data lama tanpa login. Data ini bisa diakses siapa pun yang dapat membuka aplikasi di perangkat tersebut.
+
+Firebase Auth memulihkan sesi Android. SQLite menggunakan file terpisah per UID dan tabel outbox. Firestore menyimpan transaksi, kategori tambahan dan anggaran dalam `users/{uid}/records/{entity}_{id}`. Kategori awal tersedia lokal dengan ID tetap. Token FCM masuk ke `users/{uid}/devices/{device}`. Aturan di `firestore.rules` telah diterapkan pada proyek kasku-cd0a0. Lihat [hasil pengujian](docs/progres-minggu-2.md).
