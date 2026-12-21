@@ -13,8 +13,11 @@ import 'package:url_launcher/url_launcher.dart';
 import 'models/transaction.dart';
 import 'models/budget.dart';
 import 'models/category.dart';
+import 'auth_gate.dart';
+import 'pages/notifications_page.dart';
 import 'firebase_options.dart';
 import 'services/exchange_rate_service.dart';
+import 'services/notification_service.dart';
 import 'state/currency_provider.dart';
 import 'state/finance_provider.dart';
 import 'state/settings_provider.dart';
@@ -24,9 +27,14 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   await initializeDateFormatting('id_ID');
-  final database = await LocalDatabase.open();
+
   final preferences = await SharedPreferences.getInstance();
-  runApp(KasKuApp(database: database, preferences: preferences));
+  runApp(
+    AuthGate(
+      builder: (db, uid) =>
+          KasKuApp(key: ValueKey(uid), database: db, preferences: preferences),
+    ),
+  );
 }
 
 ThemeData kasKuTheme(Brightness brightness, {String? fontFamily}) {
@@ -102,6 +110,10 @@ class KasKuApp extends StatelessWidget {
       providers: [
         ChangeNotifierProvider(create: (_) => FinanceProvider(database)),
         ChangeNotifierProvider(create: (_) => SettingsProvider(preferences)),
+        ChangeNotifierProvider<NotificationService>(
+          lazy: false,
+          create: (_) => NotificationService()..start(),
+        ),
         ChangeNotifierProvider(
           create: (_) =>
               CurrencyProvider(ExchangeRateService(preferences: preferences)),
@@ -114,7 +126,7 @@ class KasKuApp extends StatelessWidget {
           theme: kasKuTheme(Brightness.light),
           darkTheme: kasKuTheme(Brightness.dark),
           themeMode: settings.darkMode ? ThemeMode.dark : ThemeMode.light,
-          home: const MainNavigation(),
+          home: const CloudHome(child: MainNavigation()),
         ),
       ),
     );
@@ -211,6 +223,12 @@ class _MainNavigationState extends State<MainNavigation> {
           Padding(
             padding: EdgeInsets.symmetric(horizontal: 24),
             child: Divider(),
+          ),
+          const AccountTile(),
+          ListTile(
+            leading: const Icon(Icons.notifications_outlined),
+            title: const Text('Pemberitahuan'),
+            onTap: () => _openPage(const NotificationsPage()),
           ),
           ListTile(
             leading: const Icon(Icons.category_outlined),

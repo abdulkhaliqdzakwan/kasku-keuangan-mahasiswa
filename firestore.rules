@@ -1,15 +1,19 @@
 rules_version = '2';
 service cloud.firestore {
-  match /databases/{database}/documents {
-    // KasKu stores user-owned records below users/{uid}. Add field validation
-    // and size limits before enabling production writes.
-    match /users/{uid} {
-      allow read, write: if request.auth != null && request.auth.uid == uid;
-
-      match /{subcollection}/{documentId} {
-        allow read, write: if request.auth != null && request.auth.uid == uid
-          && subcollection in ['categories', 'transactions', 'budgets'];
-      }
-    }
-  }
+ match /databases/{database}/documents {
+   function owner(uid) { return request.auth != null && request.auth.uid == uid; }
+   match /users/{uid}/records/{key} {
+     allow read, delete: if owner(uid);
+     allow create, update: if owner(uid)
+       && request.resource.data.entity in ['categories','transactions','budgets']
+       && request.resource.data.id is int && request.resource.data.id > 0
+       && key == request.resource.data.entity + '_' + string(request.resource.data.id)
+       && request.resource.data.size() <= 16;
+   }
+   match /users/{uid}/devices/{device} {
+     allow read, delete: if owner(uid);
+     allow create, update: if owner(uid) && request.resource.data.keys().hasOnly(['token'])
+       && request.resource.data.token is string && request.resource.data.token.size() < 4096;
+   }
+ }
 }
