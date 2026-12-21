@@ -12,6 +12,18 @@ class FinanceProvider extends ChangeNotifier {
     loadMonth(DateTime.now());
   }
 
+  bool _closed = false;
+  @override
+  void dispose() {
+    _closed = true;
+    super.dispose();
+  }
+
+  @override
+  void notifyListeners() {
+    if (!_closed) super.notifyListeners();
+  }
+
   final FinanceRepository _repository;
   DateTime _month = DateTime(DateTime.now().year, DateTime.now().month);
   List<TransactionRecord> _transactions = [];

@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:path/path.dart' as path;
 import 'package:sqflite/sqflite.dart';
 
@@ -9,6 +11,117 @@ class LocalDatabase {
   LocalDatabase._(this._database);
 
   final Database _database;
+  Database get connection => _database;
+  String? owner;
+  static Future<LocalDatabase> account(String uid) async {
+    final key = uid.codeUnits
+        .map((n) => n.toRadixString(16).padLeft(4, '0'))
+        .join();
+    final db = await open(
+      databasePath: path.join(await getDatabasesPath(), 'account_$key.db'),
+    );
+    db.owner = uid;
+    await db.prepareQueue();
+    return db;
+  }
+
+  int _newId() =>
+      Random.secure().nextInt(1 << 25) * (1 << 26) +
+      Random.secure().nextInt(1 << 26) +
+      100;
+  Future<String> deviceId(String Function() create) async {
+    await _database.execute(
+      'CREATE TABLE IF NOT EXISTS device(key TEXT PRIMARY KEY)',
+    );
+    final rows = await _database.query('device');
+    if (rows.isNotEmpty) return rows.first['key'] as String;
+    final id = create();
+    await _database.insert('device', {'key': id});
+    return id;
+  }
+
+  Future<void> ack(Map<String, Object?> entry) =>
+      _database.transaction((tx) async {
+        final removed = await tx.delete(
+          'outbox',
+          where: 'seq=?',
+          whereArgs: [entry['seq']],
+        );
+        if (removed == 1 && entry['entity'] == 'transactions') {
+          await tx.insert('applying', {'flag': 1});
+          await tx.update(
+            'transactions',
+            {'sync_status': 'synced'},
+            where: 'id=?',
+            whereArgs: [entry['rowid_local']],
+          );
+          await tx.delete('applying');
+        }
+      });
+  Future<bool> merge(List<Map<String, dynamic>> docs) =>
+      _database.transaction((tx) async {
+        if ((await tx.query('outbox', limit: 1)).isNotEmpty) return false;
+        await tx.insert('applying', {'flag': 1});
+        const tables = ['categories', 'transactions', 'budgets'];
+        final remote = {
+          for (final t in tables)
+            t: {
+              for (final d in docs.where((d) => d['entity'] == t))
+                d['id'] as int: Map<String, Object?>.from(d)..remove('entity'),
+            },
+        };
+        final existing = {
+          for (final t in tables)
+            t: {for (final r in await tx.query(t)) r['id'] as int: r},
+        };
+        bool changed = false;
+        for (final t in tables.reversed) {
+          for (final e in existing[t]!.entries) {
+            if (t == 'categories' && e.value['is_default'] == 1) continue;
+            if (!remote[t]!.containsKey(e.key)) {
+              await tx.delete(t, where: 'id=?', whereArgs: [e.key]);
+              changed = true;
+            }
+          }
+        }
+        for (final t in tables) {
+          for (final e in remote[t]!.entries) {
+            final old = existing[t]![e.key];
+            if (old == null) {
+              await tx.insert(t, e.value);
+              changed = true;
+            } else if (e.value.entries.any(
+              (field) => old[field.key] != field.value,
+            )) {
+              await tx.update(t, e.value, where: 'id=?', whereArgs: [e.key]);
+              changed = true;
+            }
+          }
+        }
+        await tx.delete('applying');
+        return changed;
+      });
+  Future<void> prepareQueue() async {
+    await _database.transaction((tx) async {
+      await tx.execute(
+        'CREATE TABLE IF NOT EXISTS outbox(seq INTEGER PRIMARY KEY AUTOINCREMENT, entity TEXT, rowid_local INTEGER, UNIQUE(entity,rowid_local))',
+      );
+      await tx.execute('CREATE TABLE IF NOT EXISTS applying(flag INTEGER)');
+      for (final table in ['categories', 'transactions', 'budgets']) {
+        for (final op in ['INSERT', 'UPDATE', 'DELETE']) {
+          final ref = op == 'DELETE' ? 'OLD' : 'NEW';
+          await tx.execute(
+            '''CREATE TRIGGER IF NOT EXISTS queue_${table}_$op AFTER $op ON $table
+          WHEN NOT EXISTS(SELECT 1 FROM applying)
+          BEGIN
+          DELETE FROM outbox WHERE entity='$table' AND rowid_local=$ref.id;
+          INSERT INTO outbox(entity,rowid_local) VALUES('$table',$ref.id);
+          END''',
+          );
+        }
+      }
+    });
+  }
 
   static Future<LocalDatabase> open({String? databasePath}) async {
     final root = databasePath == null ? await getDatabasesPath() : null;
@@ -105,13 +218,16 @@ class LocalDatabase {
   }
 
   Future<int> insertTransaction(TransactionRecord transaction) =>
-      _database.insert('transactions', transaction.toMap());
+      _database.insert('transactions', {
+        ...transaction.toMap(),
+        if (owner != null) 'id': _newId(),
+      });
 
   Future<int> updateTransaction(TransactionRecord transaction) async {
     if (transaction.id == null) throw ArgumentError('ID transaksi wajib ada.');
     return _database.update(
       'transactions',
-      transaction.toMap()..remove('id'),
+      {...transaction.toMap(), if (owner != null) 'sync_status': 'pending'},
       where: 'id = ?',
       whereArgs: [transaction.id],
     );
@@ -129,11 +245,18 @@ class LocalDatabase {
     return rows.map(BudgetRecord.fromMap).toList();
   }
 
-  Future<int> saveBudget(BudgetRecord budget) => _database.insert(
-    'budgets',
-    budget.toMap()..remove('id'),
-    conflictAlgorithm: ConflictAlgorithm.replace,
-  );
+  Future<int> saveBudget(BudgetRecord budget) async {
+    final previous = await _database.query(
+      'budgets',
+      where: 'month_key=? AND category_id=?',
+      whereArgs: [budget.monthKey, budget.categoryId],
+    );
+    return _database.insert('budgets', {
+      ...budget.toMap(),
+      if (owner != null)
+        'id': previous.isEmpty ? (budget.id ?? _newId()) : previous.first['id'],
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
+  }
 
   Future<int> deleteBudget(int id) =>
       _database.delete('budgets', where: 'id = ?', whereArgs: [id]);
@@ -152,6 +275,7 @@ class LocalDatabase {
     );
     if (existing.isNotEmpty) throw ArgumentError('Kategori sudah ada.');
     return _database.insert('categories', {
+      if (owner != null) 'id': _newId(),
       'name': clean,
       'type': type,
       'icon_key': 'more',
@@ -179,6 +303,7 @@ class LocalDatabase {
           .toList();
     }
     await _database.transaction((txn) async {
+      if (owner != null) throw StateError('Pemulihan hanya untuk data lokal.');
       await txn.delete('budgets');
       await txn.delete('transactions');
       await txn.delete('categories');
