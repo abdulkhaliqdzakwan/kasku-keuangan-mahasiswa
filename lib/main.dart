@@ -2,8 +2,6 @@ import 'dart:convert';
 
 import 'package:flutter/services.dart';
 
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:intl/intl.dart';
@@ -34,16 +32,16 @@ Future<void> main() async {
 ThemeData kasKuTheme(Brightness brightness, {String? fontFamily}) {
   final dark = brightness == Brightness.dark;
   const teal = Color(0xFF087F8C);
-  final background = dark ? const Color(0xFF101C21) : const Color(0xFFEAF5F2);
-  final surface = dark ? const Color(0xFF182A30) : const Color(0xFFFCFFFE);
-  final outline = dark ? const Color(0xFF30464D) : const Color(0xFFCEE3DE);
+  final background = dark ? const Color(0xFF151C20) : const Color(0xFFF4F5F2);
+  final surface = dark ? const Color(0xFF20292E) : Colors.white;
+  final outline = dark ? const Color(0xFF354248) : const Color(0xFFDEE3DF);
   final scheme = ColorScheme.fromSeed(seedColor: teal, brightness: brightness)
       .copyWith(
         surface: surface,
         surfaceContainerLowest: background,
         surfaceContainerLow: dark
             ? const Color(0xFF14242A)
-            : const Color(0xFFF4FBF8),
+            : const Color(0xFFF7F8F5),
         surfaceContainer: dark
             ? const Color(0xFF20343A)
             : const Color(0xFFDEEFEA),
@@ -243,6 +241,15 @@ class _MainNavigationState extends State<MainNavigation> {
         ],
       ),
       body: SafeArea(child: _pages[_selectedIndex]),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: _selectedIndex,
+        onDestinationSelected: (index) =>
+            setState(() => _selectedIndex = index),
+        destinations: [
+          for (var i = 0; i < _labels.length; i++)
+            NavigationDestination(icon: Icon(_icons[i]), label: _labels[i]),
+        ],
+      ),
       floatingActionButton: _selectedIndex < 3
           ? FloatingActionButton.extended(
               onPressed: _selectedIndex == 2
@@ -269,90 +276,51 @@ class _BalanceHero extends StatelessWidget {
   final String expense;
 
   @override
-  Widget build(BuildContext context) => ClipRRect(
-    borderRadius: BorderRadius.circular(24),
-    child: DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: Theme.of(context).brightness == Brightness.dark
-              ? const [Color(0xFF116C66), Color(0xFF084741)]
-              : const [Color(0xFF08796F), Color(0xFF08554F)],
-        ),
-      ),
-      child: Stack(
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(
+      color: const Color(0xFF086B63),
+      borderRadius: BorderRadius.circular(18),
+    ),
+    child: Padding(
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Positioned(
-            top: -45,
-            right: -35,
-            child: Container(
-              width: 150,
-              height: 150,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: Colors.white.withValues(alpha: .07),
-              ),
+          const Text(
+            'Saldo bersih',
+            style: TextStyle(color: Color(0xFFDFF5EF), fontSize: 14),
+          ),
+          const SizedBox(height: 5),
+          Text(
+            balance,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 32,
+              fontWeight: FontWeight.w700,
+              letterSpacing: -1,
             ),
           ),
-          Positioned(
-            top: -20,
-            right: -15,
-            child: Container(
-              width: 85,
-              height: 85,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: Colors.white.withValues(alpha: .14),
-                  width: 1.5,
+          const SizedBox(height: 18),
+          const Divider(height: 1, color: Colors.white24),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              Expanded(
+                child: _HeroAmount(
+                  label: 'Pemasukan',
+                  amount: income,
+                  icon: Icons.south_west_rounded,
                 ),
               ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Saldo bersih',
-                  style: TextStyle(color: Color(0xFFDFF5EF), fontSize: 14),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _HeroAmount(
+                  label: 'Pengeluaran',
+                  amount: expense,
+                  icon: Icons.north_east_rounded,
                 ),
-                const SizedBox(height: 5),
-                Text(
-                  balance,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 32,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: -1,
-                  ),
-                ),
-                const SizedBox(height: 18),
-                Container(height: 1, color: Colors.white24),
-                const SizedBox(height: 14),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _HeroAmount(
-                        label: 'Pemasukan',
-                        amount: income,
-                        icon: Icons.south_west_rounded,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: _HeroAmount(
-                        label: 'Pengeluaran',
-                        amount: expense,
-                        icon: Icons.north_east_rounded,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
         ],
       ),
@@ -413,9 +381,28 @@ class HomePage extends StatelessWidget {
     final finance = context.watch<FinanceProvider>();
     final settings = context.watch<SettingsProvider>();
     final money = _moneyFormatter(settings.baseCurrency);
-    final monthLabel = DateFormat('MMMM', 'id_ID').format(finance.month);
+    final monthLabel = DateFormat('MMM yyyy', 'id_ID').format(finance.month);
     final categoryTotals = finance.expensesByCategory.entries.toList()
       ..sort((a, b) => b.value.compareTo(a.value));
+    final categoryNames = {
+      for (final category in finance.categories) category.id: category.name,
+    };
+    final budgets = finance.budgets.toList()
+      ..sort((a, b) {
+        final totals = finance.expensesByCategory;
+        final aRatio = a.limitMinor <= 0
+            ? 0.0
+            : (totals[categoryNames[a.categoryId]] ?? 0) / a.limitMinor;
+        final bRatio = b.limitMinor <= 0
+            ? 0.0
+            : (totals[categoryNames[b.categoryId]] ?? 0) / b.limitMinor;
+        return bRatio.compareTo(aRatio);
+      });
+    final topBudget = budgets.isEmpty ? null : budgets.first;
+    final budgetName = topBudget == null
+        ? null
+        : categoryNames[topBudget.categoryId];
+    final spent = finance.expensesByCategory[budgetName] ?? 0;
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 4, 20, 100),
       children: [
@@ -484,13 +471,34 @@ class HomePage extends StatelessWidget {
                 ),
                 Text(
                   finance.budgets.isEmpty
-                      ? 'Belum ada anggaran bulan ini.'
-                      : '${finance.budgets.length} kategori · Total batas ${money.format(finance.budgets.fold<int>(0, (sum, item) => sum + item.limitMinor))}',
+                      ? 'Tetapkan batas per kategori untuk memantau pengeluaran.'
+                      : '$budgetName · ${money.format(spent)} dari ${money.format(topBudget!.limitMinor)}',
                   style: TextStyle(
                     color: Theme.of(context).colorScheme.onSurfaceVariant,
                     fontSize: 13,
                   ),
                 ),
+                if (topBudget != null) ...[
+                  const SizedBox(height: 12),
+                  LinearProgressIndicator(
+                    value: topBudget.limitMinor <= 0
+                        ? 0
+                        : (spent / topBudget.limitMinor).clamp(0.0, 1.0),
+                    color: spent > topBudget.limitMinor
+                        ? const Color(0xFFB94242)
+                        : Theme.of(context).colorScheme.primary,
+                    borderRadius: BorderRadius.circular(8),
+                    minHeight: 8,
+                  ),
+                  if (spent > topBudget.limitMinor)
+                    const Padding(
+                      padding: EdgeInsets.only(top: 6),
+                      child: Text(
+                        'Melewati batas anggaran',
+                        style: TextStyle(color: Color(0xFFB94242)),
+                      ),
+                    ),
+                ],
               ],
             ),
           ),
@@ -782,6 +790,13 @@ class _TransactionsPageState extends State<TransactionsPage> {
               item.note.toLowerCase().contains(query) ||
               item.categoryName.toLowerCase().contains(query));
     }).toList();
+    final groups = <DateTime, List<TransactionRecord>>{};
+    for (final item in filtered) {
+      final date = item.transactionDate;
+      final day = DateTime(date.year, date.month, date.day);
+      groups.putIfAbsent(day, () => []).add(item);
+    }
+    final money = _moneyFormatter('IDR');
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 20, 20, 100),
       children: [
@@ -848,33 +863,51 @@ class _TransactionsPageState extends State<TransactionsPage> {
             child: Center(child: Text('Tidak ada transaksi yang cocok.')),
           )
         else
-          ...filtered.map(
-            (item) => Dismissible(
-              key: ValueKey(item.id),
-              direction: DismissDirection.endToStart,
-              background: Container(
-                alignment: Alignment.centerRight,
-                padding: const EdgeInsets.only(right: 20),
-                color: Colors.red.shade100,
-                child: const Icon(
-                  Icons.delete_outline_rounded,
-                  color: Colors.red,
-                ),
+          for (final group in groups.entries) ...[
+            Padding(
+              padding: const EdgeInsets.only(top: 12, bottom: 4),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      DateFormat('EEEE, d MMM', 'id_ID').format(group.key),
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                  Text(
+                    'Keluar ${money.format(group.value.where((item) => !item.isIncome).fold<int>(0, (sum, item) => sum + (item.baseAmountMinor ?? item.amountMinor)))}',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ],
               ),
-              confirmDismiss: (_) =>
-                  _confirmDelete(context, "Hapus transaksi ini?"),
-              onDismissed: (_) =>
-                  context.read<FinanceProvider>().deleteTransaction(item.id!),
-              child: _transactionTile(
-                item,
-                onTap: () => Navigator.of(context).push<void>(
-                  MaterialPageRoute(
-                    builder: (_) => AddTransactionPage(transaction: item),
+            ),
+            for (final item in group.value)
+              Dismissible(
+                key: ValueKey(item.id),
+                direction: DismissDirection.endToStart,
+                background: Container(
+                  alignment: Alignment.centerRight,
+                  padding: const EdgeInsets.only(right: 20),
+                  color: Colors.red.shade100,
+                  child: const Icon(
+                    Icons.delete_outline_rounded,
+                    color: Colors.red,
+                  ),
+                ),
+                confirmDismiss: (_) =>
+                    _confirmDelete(context, "Hapus transaksi ini?"),
+                onDismissed: (_) =>
+                    context.read<FinanceProvider>().deleteTransaction(item.id!),
+                child: _transactionTile(
+                  item,
+                  onTap: () => Navigator.of(context).push<void>(
+                    MaterialPageRoute(
+                      builder: (_) => AddTransactionPage(transaction: item),
+                    ),
                   ),
                 ),
               ),
-            ),
-          ),
+          ],
       ],
     );
   }
@@ -933,12 +966,39 @@ class BudgetsPage extends StatelessWidget {
         if (finance.isLoading)
           const Center(child: CircularProgressIndicator())
         else if (finance.budgets.isEmpty)
-          Padding(
-            padding: EdgeInsets.symmetric(vertical: 28),
-            child: Text(
-              'Belum ada batas anggaran untuk bulan ini. Ketuk Tambah anggaran untuk menetapkan batas per kategori.',
-              style: TextStyle(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(
+                    Icons.savings_outlined,
+                    color: Theme.of(context).colorScheme.primary,
+                    size: 30,
+                  ),
+                  const SizedBox(height: 12),
+                  const Text(
+                    'Belum ada anggaran',
+                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Mulai dengan batas untuk kategori seperti makan atau transportasi.',
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  FilledButton.tonalIcon(
+                    onPressed: () => showDialog<void>(
+                      context: context,
+                      builder: (_) => const BudgetFormDialog(),
+                    ),
+                    icon: const Icon(Icons.add_rounded),
+                    label: const Text('Buat batas pertama'),
+                  ),
+                ],
               ),
             ),
           )
@@ -1252,19 +1312,23 @@ class ReportsPage extends StatelessWidget {
                   _ReportLine(
                     label: 'Pemasukan',
                     value: money.format(finance.incomeTotal),
-                    color: Colors.green.shade600,
+                    color: Theme.of(context).brightness == Brightness.dark
+                        ? const Color(0xFF80D6AB)
+                        : const Color(0xFF28784F),
                   ),
                   const SizedBox(height: 12),
                   _ReportLine(
                     label: 'Pengeluaran',
                     value: money.format(finance.expenseTotal),
-                    color: Colors.orange.shade700,
+                    color: Theme.of(context).brightness == Brightness.dark
+                        ? const Color(0xFFF1B779)
+                        : const Color(0xFFAA5818),
                   ),
                   const Divider(height: 28),
                   _ReportLine(
                     label: 'Saldo bersih',
                     value: money.format(finance.balance),
-                    color: const Color(0xFF176B5B),
+                    color: Theme.of(context).colorScheme.primary,
                     bold: true,
                   ),
                 ],
@@ -1275,73 +1339,66 @@ class ReportsPage extends StatelessWidget {
           FutureBuilder<int>(
             future: finance.previousMonthExpenses(),
             builder: (context, snapshot) {
-              if (!snapshot.hasData || snapshot.data == 0) {
+              if (!snapshot.hasData) {
                 return const SizedBox.shrink();
               }
               final previous = snapshot.data!;
-              final change = (expenseTotal - previous) / previous * 100;
-              final description = change == 0
+              final change = previous == 0
+                  ? 0.0
+                  : (expenseTotal - previous) / previous * 100;
+              final description = previous == 0
+                  ? 'Belum ada pengeluaran bulan lalu untuk dibandingkan.'
+                  : change == 0
                   ? 'Sama dengan bulan lalu'
                   : '${change.abs().toStringAsFixed(1)}% ${change > 0 ? 'lebih tinggi' : 'lebih rendah'} dari bulan lalu';
               return Padding(
                 padding: const EdgeInsets.only(bottom: 12),
-                child: Text(
-                  description,
-                  style: TextStyle(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                child: Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'Perbandingan pengeluaran',
+                          style: TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          description,
+                          style: TextStyle(
+                            color: Theme.of(context)
+                                .colorScheme
+                                .onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               );
             },
           ),
           const Text(
+            'Pengeluaran per minggu',
+            style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 8),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: _WeeklyExpensesChart(
+                month: finance.month,
+                transactions: finance.transactions,
+              ),
+            ),
+          ),
+          const SizedBox(height: 20),
+          const Text(
             'Pengeluaran per kategori',
             style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
           ),
           const SizedBox(height: 8),
-          if (expenseTotal > 0) ...[
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(20),
-                child: Center(
-                  child: Semantics(
-                    label: 'Diagram lingkaran pengeluaran per kategori',
-                    child: SizedBox.square(
-                      dimension: 200,
-                      child: CustomPaint(
-                        painter: _ExpenseDonutPainter(
-                          values: expenses.map((e) => e.value).toList(),
-                          colors: expenses
-                              .map((e) => _categoryColor(e.key))
-                              .toList(),
-                        ),
-                        child: Center(
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Text(
-                                'Total pengeluaran',
-                                style: TextStyle(fontSize: 12),
-                              ),
-                              Text(
-                                money.format(expenseTotal),
-                                textAlign: TextAlign.center,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w800,
-                                  fontSize: 14,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(height: 8),
-          ],
           if (expenses.isEmpty)
             Padding(
               padding: EdgeInsets.symmetric(vertical: 20),
@@ -1372,37 +1429,94 @@ class ReportsPage extends StatelessWidget {
   }
 }
 
-class _ExpenseDonutPainter extends CustomPainter {
-  const _ExpenseDonutPainter({required this.values, required this.colors});
+class _WeeklyExpensesChart extends StatelessWidget {
+  const _WeeklyExpensesChart({required this.month, required this.transactions});
 
-  final List<int> values;
-  final List<Color> colors;
+  final DateTime month;
+  final List<TransactionRecord> transactions;
 
   @override
-  void paint(Canvas canvas, Size size) {
-    final total = values.fold<int>(0, (sum, value) => sum + value);
-    if (total <= 0) return;
-    final center = size.center(Offset.zero);
-    final thickness = size.shortestSide * 0.18;
-    final rect = Rect.fromCircle(
-      center: center,
-      radius: (size.shortestSide - thickness) / 2,
-    );
-    final paint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = thickness;
-    var angle = -math.pi / 2;
-    for (var i = 0; i < values.length; i++) {
-      if (values[i] <= 0) continue;
-      final sweep = values[i] / total * 2 * math.pi;
-      paint.color = colors[i];
-      canvas.drawArc(rect, angle, sweep, false, paint);
-      angle += sweep;
+  Widget build(BuildContext context) {
+    final days = DateTime(month.year, month.month + 1, 0).day;
+    final count = (days / 7).ceil();
+    final totals = List<int>.filled(count, 0);
+    for (final item in transactions.where((item) => !item.isIncome)) {
+      final index = (item.transactionDate.day - 1) ~/ 7;
+      if (index < count) {
+        totals[index] += item.baseAmountMinor ?? item.amountMinor;
+      }
     }
+    final maximum = totals.fold<int>(0, (a, b) => a > b ? a : b);
+    final scheme = Theme.of(context).colorScheme;
+    final money = _moneyFormatter('IDR');
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text('Total pengeluaran'),
+        Text(
+          money.format(totals.fold<int>(0, (sum, value) => sum + value)),
+          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          maximum == 0
+              ? 'Belum ada pengeluaran.'
+              : 'Puncak mingguan · ${money.format(maximum)}',
+          style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 13),
+        ),
+        const SizedBox(height: 16),
+        SizedBox(
+          height: 126,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (var i = 0; i < count; i++)
+                Expanded(
+                  child: Semantics(
+                    label:
+                        'Tanggal ${i * 7 + 1} sampai ${(i * 7 + 7).clamp(1, days)}: ${money.format(totals[i])}',
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 5),
+                      child: Column(
+                        children: [
+                          Expanded(
+                            child: Align(
+                              alignment: Alignment.bottomCenter,
+                              child: FractionallySizedBox(
+                                heightFactor: maximum == 0
+                                    ? 0
+                                    : totals[i] / maximum,
+                                widthFactor: .7,
+                                child: DecoratedBox(
+                                  decoration: BoxDecoration(
+                                    color: scheme.primary,
+                                    borderRadius: const BorderRadius.vertical(
+                                      top: Radius.circular(5),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            '${i * 7 + 1}–${(i * 7 + 7).clamp(1, days)}',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
   }
-
-  @override
-  bool shouldRepaint(covariant _ExpenseDonutPainter oldDelegate) => true;
 }
 
 class _ReportLine extends StatelessWidget {
@@ -1423,7 +1537,7 @@ class _ReportLine extends StatelessWidget {
         child: Text(
           label,
           style: TextStyle(
-            color: Colors.black54,
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
             fontWeight: bold ? FontWeight.w700 : FontWeight.normal,
           ),
         ),
