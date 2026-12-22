@@ -72,43 +72,7 @@ Kendala unik: `(month_key, category_id)`.
 
 ## Rancangan Firestore
 
-Seluruh dokumen diletakkan di bawah UID pengguna: tidak ada data keuangan yang disimpan di koleksi global.
-
-```text
-users/{uid}
-  displayName: string
-  email: string
-  createdAt: timestamp
-  updatedAt: timestamp
-
-users/{uid}/categories/{categoryId}
-  name: string
-  type: "income" | "expense"
-  iconKey: string
-  isDefault: boolean
-  updatedAt: timestamp
-
-users/{uid}/transactions/{transactionId}
-  amountMinor: integer
-  categoryId: string
-  categoryNameSnapshot: string
-  type: "income" | "expense"
-  transactionDate: timestamp
-  note: string
-  currencyCode: string
-  baseAmountMinor: integer
-  exchangeRate: number
-  updatedAt: timestamp
-  deletedAt: timestamp | null
-
-users/{uid}/budgets/{monthKey_categoryId}
-  monthKey: "YYYY-MM"
-  categoryId: string
-  limitMinor: integer
-  updatedAt: timestamp
-```
-
-ID transaksi cloud direncanakan stabil di perangkat (UUID) sebelum upload, sehingga pengulangan sinkronisasi memakai dokumen yang sama. `deletedAt` mendukung tombstone untuk penghapusan offline. Dokumen pengguna hanya dapat dibaca/ditulis saat `request.auth.uid == uid`. Aturan validasi tipe/nominal dan ukuran teks perlu diterapkan sebelum integrasi Firestore; rules awal tersedia di repository tetapi belum di-deploy ke project.
+Implementasi akhir menyimpan transaksi, kategori tambahan dan anggaran pada `users/{uid}/records/{entity}_{id}`. Token perangkat berada di `users/{uid}/devices/{device}`. Kedua jalur dibatasi oleh UID. SQLite menggunakan tabel outbox untuk perubahan termasuk penghapusan. Data lama tetap terpisah di mode lokal.
 
 ## Status Minggu 1
 

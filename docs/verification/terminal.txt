@@ -1,0 +1,18 @@
+> flutter analyze --no-pub
+Analyzing ap...
+No issues found! (ran in 84.9s)
+
+> flutter test --no-pub -r expanded
+00:09 +32: test/navigation_ui_test.dart: (tearDownAll)
+00:09 +32: All tests passed!
+
+> flutter test integration_test/offline_sync_test.dart -d emulator-5554 --no-pub -r expanded
+00:00 +0: SQLite draft reaches the signed-in account after Firestore reconnects
+SQLite offline: pending, Rp 12500
+Firestore online: synced, Rp 12500
+00:13 +1: (tearDownAll)
+00:14 +1: All tests passed!
+
+> flutter build apk --release --target-platform android-arm64
+Running Gradle task 'assembleRelease'...                           76.8s
+√ Built build\app\outputs\flutter-apk\app-release.apk (20.6MB)

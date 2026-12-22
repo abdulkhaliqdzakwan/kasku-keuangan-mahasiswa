@@ -10,7 +10,7 @@
 - `firebase.json`, `.firebaserc`, dan aturan awal `firestore.rules` sudah disiapkan.
 - Firebase Android app sudah terdaftar untuk package `id.ac.kasku.kasku`.
 - `lib/firebase_options.dart` dan `android/app/google-services.json` sudah dihasilkan oleh FlutterFire CLI.
-- `firebase_core` sudah ditambahkan dan Firebase diinisialisasi saat aplikasi berjalan. Authentication, Firestore sync, dan deployment rules belum dikerjakan.
+- `firebase_core` sudah ditambahkan dan Firebase diinisialisasi saat aplikasi berjalan. Authentication, sinkronisasi Firestore, dan aturan akses sudah aktif. Lihat [hasil verifikasi](../progres-minggu-2.md).
 - Firebase CLI 16.0.0, FlutterFire CLI 1.5.0, dan Node.js portable 24.24.0 sudah tersedia di perangkat pada `AppData\Local\KasKuTools`.
 
 ## Mengulang FlutterFire configure

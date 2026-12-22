@@ -2,6 +2,11 @@
 
 KasKu adalah aplikasi Flutter Android untuk membantu mahasiswa mencatat pemasukan dan pengeluaran, memantau anggaran, serta melihat ringkasan keuangan per bulan.
 
+## Kontribusi berdasarkan riwayat Git
+
+- Abdul Khaliq Dzakwan mengerjakan fondasi proyek, integrasi Firebase, sinkronisasi, pengujian dan dokumentasi.
+- Aan Al Fadi mengerjakan tema, navigasi, grafik, filter transaksi, kategori, cadangan dan perbandingan bulanan.
+
 ## Status implementasi
 
 - Fondasi Minggu 1: struktur Flutter, navigasi empat halaman, Provider, rancangan SQLite/Firestore, 11 user story, lima wireframe, dan proposal dua halaman ada di `docs/week-1/`.
@@ -40,6 +45,10 @@ KasKu adalah aplikasi Flutter Android untuk membantu mahasiswa mencatat pemasuka
 Untuk pemeriksaan lokal jalankan `flutter analyze` dan `flutter test`.
 
 API kurs: `https://open.er-api.com/v6/latest/USD`. Open Access tidak memerlukan API key, memperbarui data harian, mengizinkan cache, dan mensyaratkan atribusi ke ExchangeRate-API. Atribusi tersedia di halaman Kurs aplikasi.
+
+Di menu Kurs mata uang, tombol **Kirim contoh** mengirim POST ke `https://jsonplaceholder.typicode.com/posts`. Permintaan hanya memuat data contoh tetap. JSONPlaceholder menyimulasikan penyimpanan. GET dan POST memakai FutureBuilder dengan batas waktu 10 detik.
+
+Tes integrasi memakai Firebase asli dan membuat akun sementara. Jalankan pada emulator Android khusus pengujian tanpa sesi pengguna melalui `flutter test integration_test/offline_sync_test.dart -d emulator-5554`. Tes memutus koneksi SDK Firestore lalu menyambungkannya kembali dan memeriksa data server. ID emulator dapat dilihat lewat `flutter devices`.
 
 ## Struktur utama
 
