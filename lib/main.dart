@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/services.dart';
@@ -1891,11 +1892,19 @@ class ExchangeRatesPage extends StatefulWidget {
 }
 
 class _ExchangeRatesPageState extends State<ExchangeRatesPage> {
+  Future<int?>? example;
+  late Future<void> loading;
+  void reload() {
+    setState(() {
+      loading = context.read<CurrencyProvider>().loadRates(forceRefresh: true);
+    });
+  }
+
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) context.read<CurrencyProvider>().loadRates();
+    loading = Future.microtask(() async {
+      if (mounted) await context.read<CurrencyProvider>().loadRates();
     });
   }
 
@@ -1906,92 +1915,133 @@ class _ExchangeRatesPageState extends State<ExchangeRatesPage> {
     const codes = ['USD', 'IDR', 'EUR', 'SGD', 'JPY'];
     return Scaffold(
       appBar: AppBar(title: const Text('Kurs mata uang')),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 20, 20, 100),
-        children: [
-          Row(
-            children: [
-              const Expanded(
-                child: Text(
-                  'Kurs terhadap USD',
-                  style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700),
-                ),
-              ),
-              IconButton(
-                onPressed: currency.isLoading
-                    ? null
-                    : () => currency.loadRates(forceRefresh: true),
-                tooltip: 'Perbarui kurs',
-                icon: const Icon(Icons.refresh_rounded),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          if (currency.isLoading && rates == null)
-            Padding(
-              padding: EdgeInsets.all(28),
-              child: Center(child: CircularProgressIndicator()),
-            )
-          else if (currency.error != null && rates == null)
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+      body: FutureBuilder<void>(
+        future: loading,
+        builder: (context, state) => ListView(
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 100),
+          children: [
+            Row(
               children: [
-                Text(
-                  currency.error!,
-                  style: const TextStyle(color: Colors.red),
-                ),
-                const SizedBox(height: 10),
-                OutlinedButton.icon(
-                  onPressed: () => currency.loadRates(forceRefresh: true),
-                  icon: const Icon(Icons.refresh_rounded),
-                  label: const Text('Coba lagi'),
-                ),
-              ],
-            )
-          else if (rates != null) ...[
-            if (rates.isStale)
-              const ListTile(
-                leading: Icon(Icons.cloud_off_outlined),
-                title: Text('Menampilkan cache offline'),
-                subtitle: Text('Pembaruan jaringan belum berhasil.'),
-              ),
-            ...codes
-                .where((code) => rates.rates.containsKey(code))
-                .map(
-                  (code) => ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(
-                      code,
-                      style: const TextStyle(fontWeight: FontWeight.w600),
-                    ),
-                    subtitle: Text(
-                      '1 USD = ${NumberFormat('#,##0.####', 'id_ID').format(rates.rates[code])} $code',
-                    ),
+                const Expanded(
+                  child: Text(
+                    'Kurs terhadap USD',
+                    style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700),
                   ),
                 ),
+                IconButton(
+                  onPressed: currency.isLoading ? null : reload,
+                  tooltip: 'Perbarui kurs',
+                  icon: const Icon(Icons.refresh_rounded),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            if ((state.connectionState == ConnectionState.waiting ||
+                    currency.isLoading) &&
+                rates == null)
+              Padding(
+                padding: EdgeInsets.all(28),
+                child: Center(child: CircularProgressIndicator()),
+              )
+            else if (currency.error != null && rates == null)
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    currency.error!,
+                    style: const TextStyle(color: Colors.red),
+                  ),
+                  const SizedBox(height: 10),
+                  OutlinedButton.icon(
+                    onPressed: reload,
+                    icon: const Icon(Icons.refresh_rounded),
+                    label: const Text('Coba lagi'),
+                  ),
+                ],
+              )
+            else if (rates == null || !codes.any(rates.rates.containsKey))
+              const Text('Kurs belum tersedia.')
+            else ...[
+              if (rates.isStale)
+                const ListTile(
+                  leading: Icon(Icons.cloud_off_outlined),
+                  title: Text('Menampilkan cache offline'),
+                  subtitle: Text('Pembaruan jaringan belum berhasil.'),
+                ),
+              ...codes
+                  .where((code) => rates.rates.containsKey(code))
+                  .map(
+                    (code) => ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(
+                        code,
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                      subtitle: Text(
+                        '1 USD = ${NumberFormat('#,##0.####', 'id_ID').format(rates.rates[code])} $code',
+                      ),
+                    ),
+                  ),
+              Text(
+                'Diperbarui ${DateFormat('d MMM yyyy HH:mm', 'id_ID').format(rates.lastUpdated.toLocal())}',
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  fontSize: 12,
+                ),
+              ),
+            ],
+            const SizedBox(height: 20),
             Text(
-              'Diperbarui ${DateFormat('d MMM yyyy HH:mm', 'id_ID').format(rates.lastUpdated.toLocal())}',
+              'Kurs bersifat indikatif dan diperbarui oleh penyedia secara berkala.',
               style: TextStyle(
                 color: Theme.of(context).colorScheme.onSurfaceVariant,
                 fontSize: 12,
               ),
             ),
-          ],
-          const SizedBox(height: 20),
-          Text(
-            'Kurs bersifat indikatif dan diperbarui oleh penyedia secara berkala.',
-            style: TextStyle(
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-              fontSize: 12,
+            TextButton.icon(
+              onPressed: () =>
+                  launchUrl(Uri.parse('https://www.exchangerate-api.com')),
+              icon: const Icon(Icons.open_in_new_rounded, size: 16),
+              label: const Text('Rates By Exchange Rate API'),
             ),
-          ),
-          TextButton.icon(
-            onPressed: () =>
-                launchUrl(Uri.parse('https://www.exchangerate-api.com')),
-            icon: const Icon(Icons.open_in_new_rounded, size: 16),
-            label: const Text('Rates By Exchange Rate API'),
-          ),
-        ],
+            const Divider(height: 32),
+            const Text(
+              'Simulasi pengiriman kurs',
+              style: TextStyle(fontWeight: FontWeight.bold),
+            ),
+            const Text(
+              'Kirim contoh USD ke IDR ke JSONPlaceholder. Data akun dan transaksi tetap di perangkat atau Firebase. Contoh tidak disimpan permanen.',
+            ),
+            FutureBuilder<int?>(
+              future: example,
+              builder: (context, s) {
+                final waiting = s.connectionState == ConnectionState.waiting;
+                return Column(
+                  children: [
+                    OutlinedButton(
+                      onPressed: waiting
+                          ? null
+                          : () => setState(() {
+                              example = currency.sendExample();
+                            }),
+                      child: Text(waiting ? 'Mengirim...' : 'Kirim contoh'),
+                    ),
+                    if (s.connectionState == ConnectionState.done)
+                      Text(
+                        s.hasError
+                            ? s.error is TimeoutException
+                                  ? 'Waktu tunggu habis. Coba lagi.'
+                                  : 'Pengiriman gagal. Coba lagi.'
+                            : s.data == null
+                            ? 'Respons kosong.'
+                            : 'Simulasi berhasil · ID ${s.data}',
+                      ),
+                  ],
+                );
+              },
+            ),
+          ],
+        ),
       ),
     );
   }

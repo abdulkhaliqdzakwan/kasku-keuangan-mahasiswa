@@ -62,6 +62,29 @@ class ExchangeRateService {
     }
   }
 
+  Future<int?> sendExample() async {
+    final response = await _client
+        .post(
+          Uri.https('jsonplaceholder.typicode.com', '/posts'),
+          headers: {'Content-Type': 'application/json; charset=UTF-8'},
+          body: jsonEncode({
+            'title': 'KasKu demo',
+            'body': 'USD to IDR example',
+            'userId': 1,
+          }),
+        )
+        .timeout(const Duration(seconds: 10));
+    if (response.statusCode != 201) {
+      throw http.ClientException('HTTP ${response.statusCode}');
+    }
+    if (response.body.trim().isEmpty) return null;
+    final result = jsonDecode(response.body);
+    if (result is! Map || result['id'] is! int) {
+      throw const FormatException('ID tidak tersedia');
+    }
+    return result['id'] as int;
+  }
+
   @visibleForTesting
   Future<void> clearCache() => preferences.remove(_cacheKey);
 

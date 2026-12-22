@@ -30,6 +30,8 @@ class CurrencyProvider extends ChangeNotifier {
     }
   }
 
+  Future<int?> sendExample() => _service.sendExample();
+
   @override
   void dispose() {
     _service.close();
