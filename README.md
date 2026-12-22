@@ -2,6 +2,10 @@
 
 KasKu adalah aplikasi Flutter Android untuk membantu mahasiswa mencatat pemasukan dan pengeluaran, memantau anggaran, serta melihat ringkasan keuangan per bulan.
 
+## Anggota kelompok
+
+Abdul Khaliq Dzakwan, Aan Al Fadi dan Ahmad Ali Aulia.
+
 ## Kontribusi berdasarkan riwayat Git
 
 - Abdul Khaliq Dzakwan mengerjakan fondasi proyek, integrasi Firebase, sinkronisasi, pengujian dan dokumentasi.
@@ -89,3 +93,19 @@ Jangan memasukkan kata sandi, file keystore, `key.properties`, atau access token
 Gunakan **Belum punya akun? Daftar** dengan email dan kata sandi. Untuk pemulihan, masukkan email dan pilih **Lupa kata sandi?**. Ketuk email di menu samping untuk keluar saat online. Tombol **Buka data lokal perangkat** membuka data lama tanpa login. Data ini bisa diakses siapa pun yang dapat membuka aplikasi di perangkat tersebut.
 
 Firebase Auth memulihkan sesi Android. SQLite menggunakan file terpisah per UID dan tabel outbox. Firestore menyimpan transaksi, kategori tambahan dan anggaran dalam `users/{uid}/records/{entity}_{id}`. Kategori awal tersedia lokal dengan ID tetap. Token FCM masuk ke `users/{uid}/devices/{device}`. Aturan di `firestore.rules` telah diterapkan pada proyek kasku-cd0a0. Lihat [hasil pengujian](docs/progres-minggu-2.md).
+
+## Rilis Android 1.0.0+2
+
+[Video demo 3 menit 33 detik](docs/release/Demo-KasKu.mp4) · [Hasil uji rilis](docs/release/README.md) · [Proposal](output/pdf/proposal-kasku-minggu-1.pdf)
+
+Untuk pengembangan, gunakan `flutter run`. Untuk rilis, siapkan keystore privat dan berkas lokal `android/key.properties` berisi `storeFile` (jalur absolut dengan garis miring /), `storePassword`, `keyAlias` dan `keyPassword`. Gradle tidak memakai kunci debug sebagai cadangan. Simpan kunci asli untuk setiap pembaruan. Pemasangan di atas aplikasi dengan tanda tangan berbeda akan ditolak. Hindari mencopot aplikasi yang masih berisi catatan lokal.
+
+```powershell
+flutter pub get
+flutter analyze
+flutter test --coverage
+flutter build apk --release
+flutter build appbundle --release
+```
+
+Hasil berada di `build/app/outputs/flutter-apk/app-release.apk` dan `build/app/outputs/bundle/release/app-release.aab`. Berkas rilis dikumpulkan terpisah. Laporan dengan identitas mahasiswa disimpan di luar repositori publik.

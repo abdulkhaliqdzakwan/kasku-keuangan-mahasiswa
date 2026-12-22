@@ -1,6 +1,6 @@
 # Proposal Proyek Akhir - KasKu
 
-**Nama:** Abdul Khaliq Dzakwan dan Aan Al Fadi | **Mata kuliah:** Pemrograman Mobile | **Tahun akademik:** 2026/2027
+**Nama:** Abdul Khaliq Dzakwan, Aan Al Fadi dan Ahmad Ali Aulia | **Mata kuliah:** Pemrograman Mobile | **Tahun akademik:** 2026/2027
 
 ## Latar belakang
 

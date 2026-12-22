@@ -26,7 +26,7 @@ class ProposalDoc(BaseDocTemplate):
         super().__init__(filename, pagesize=A4, leftMargin=19 * mm,
                          rightMargin=19 * mm, topMargin=19 * mm,
                          bottomMargin=18 * mm, title="Proposal Proyek Akhir KasKu",
-                         author="Abdul Khaliq Dzakwan dan Aan Al Fadi")
+                         author="Abdul Khaliq Dzakwan, Aan Al Fadi dan Ahmad Ali Aulia")
         frame = Frame(self.leftMargin, self.bottomMargin, self.width, self.height,
                       id="main", leftPadding=0, rightPadding=0,
                       topPadding=0, bottomPadding=0)
@@ -75,7 +75,7 @@ story = [
     p("PROPOSAL PROYEK AKHIR", "Subtitle"),
     p("KasKu", "TitleGreen"),
     p("Aplikasi Keuangan Mahasiswa", "Subtitle"),
-    p("<b>Nama:</b> Abdul Khaliq Dzakwan dan Aan Al Fadi &nbsp;&nbsp; <b>Mata kuliah:</b> Pemrograman Mobile &nbsp;&nbsp; <b>Tahun:</b> 2026/2027", "Subtitle"),
+    p("<b>Nama:</b> Abdul Khaliq Dzakwan, Aan Al Fadi dan Ahmad Ali Aulia &nbsp;&nbsp; <b>Mata kuliah:</b> Pemrograman Mobile &nbsp;&nbsp; <b>Tahun:</b> 2026/2027", "Subtitle"),
     p("Latar belakang", "SectionGreen"),
     p("Mahasiswa yang merantau mengelola pemasukan bulanan untuk kebutuhan beragam, seperti makan, transportasi, tempat tinggal, dan kuliah. Catatan yang tersebar atau hanya mengandalkan ingatan membuat pengeluaran sulit dievaluasi. Koneksi internet juga tidak selalu tersedia saat transaksi perlu dicatat. KasKu dirancang sebagai pencatat keuangan sederhana yang tetap berguna saat offline."),
     p("Tujuan", "SectionGreen"),
