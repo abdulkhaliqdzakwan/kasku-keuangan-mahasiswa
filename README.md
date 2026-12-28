@@ -11,6 +11,7 @@ Abdul Khaliq Dzakwan, Aan Al Fadi dan Ahmad Ali Aulia.
 - Abdul Khaliq Dzakwan mengerjakan fondasi proyek, integrasi Firebase, sinkronisasi, pengujian dan dokumentasi.
 - Aan Al Fadi mengerjakan tema, navigasi, grafik, filter transaksi, kategori, cadangan dan perbandingan bulanan.
 - Ahmad Ali Aulia menambahkan pengujian konversi mata uang untuk kode huruf kecil, mata uang yang sama, dan kurs bernilai nol.
+
 ## Status implementasi
 
 - Fondasi Minggu 1: struktur Flutter, navigasi empat halaman, Provider, rancangan SQLite/Firestore, 11 user story, lima wireframe, dan proposal dua halaman ada di `docs/week-1/`.
@@ -25,8 +26,6 @@ Abdul Khaliq Dzakwan, Aan Al Fadi dan Ahmad Ali Aulia.
 - Anggaran bulanan dapat dibuat, diedit, dan dihapus; realisasi serta laporan dihitung dari transaksi bulan terpilih.
 - Kurs menggunakan Open Access ExchangeRate-API tanpa API key; kurs di-cache lokal sampai jadwal pembaruan berikutnya dan cache dipakai saat offline.
 - Nominal asing disimpan bersama kurs dan nilai ekuivalen IDR yang digunakan untuk ringkasan.
-
-
 
 ## Teknologi
 
@@ -85,8 +84,6 @@ Jangan memasukkan kata sandi, file keystore, `key.properties`, atau access token
 - Proposal: `output/pdf/proposal-kasku-minggu-1.pdf` (dua halaman).
 - User story, rancangan model SQLite/Firestore, serta status check-off: `docs/week-1/requirements.md`.
 - Lima wireframe: `docs/week-1/wireframes.md`.
-
-
 
 ## Akun dan sinkronisasi
 
