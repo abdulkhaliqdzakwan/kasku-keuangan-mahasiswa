@@ -27,8 +27,6 @@ Abdul Khaliq Dzakwan, Aan Al Fadi dan Ahmad Ali Aulia.
 - Kurs menggunakan Open Access ExchangeRate-API tanpa API key; kurs di-cache lokal sampai jadwal pembaruan berikutnya dan cache dipakai saat offline.
 - Nominal asing disimpan bersama kurs dan nilai ekuivalen IDR yang digunakan untuk ringkasan.
 
-
-
 ## Teknologi
 
 - Flutter stable dan Dart
@@ -86,8 +84,6 @@ Jangan memasukkan kata sandi, file keystore, `key.properties`, atau access token
 - Proposal: `output/pdf/proposal-kasku-minggu-1.pdf` (dua halaman).
 - User story, rancangan model SQLite/Firestore, serta status check-off: `docs/week-1/requirements.md`.
 - Lima wireframe: `docs/week-1/wireframes.md`.
-
-
 
 ## Akun dan sinkronisasi
 
