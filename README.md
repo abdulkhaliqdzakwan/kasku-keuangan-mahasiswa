@@ -10,7 +10,7 @@ Abdul Khaliq Dzakwan, Aan Al Fadi dan Ahmad Ali Aulia.
 
 - Abdul Khaliq Dzakwan mengerjakan fondasi proyek, integrasi Firebase, sinkronisasi, pengujian dan dokumentasi.
 - Aan Al Fadi mengerjakan tema, navigasi, grafik, filter transaksi, kategori, cadangan dan perbandingan bulanan.
-
+- Ahmad Ali Aulia menambahkan pengujian konversi mata uang untuk kode huruf kecil, mata uang yang sama, dan kurs bernilai nol.
 ## Status implementasi
 
 - Fondasi Minggu 1: struktur Flutter, navigasi empat halaman, Provider, rancangan SQLite/Firestore, 11 user story, lima wireframe, dan proposal dua halaman ada di `docs/week-1/`.
