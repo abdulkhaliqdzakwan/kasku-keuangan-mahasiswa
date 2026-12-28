@@ -15,20 +15,29 @@ void main() {
   });
 
   test('Kode mata uang huruf kecil tetap dikenali', () {
-    // TODO 1: konversi satu SGD ke IDR. Ketik kedua kode dalam huruf kecil.
-    // Hitung nilai harapan dari 16000 / 1.25 sebelum menjalankan tes.
-    fail('Ganti baris ini dengan pemeriksaan hasil konversi');
-  }, skip: 'TODO 1');
+    // 1 SGD = 16000 / 1.25 = 12800 IDR
+    final hasil = kurs.rate('sgd', 'idr');
+    expect(hasil, 12800);
+  });
 
   test('Konversi ke mata uang yang sama mempertahankan nominal', () {
-    // TODO 2: pilih nominal sendiri, kalikan dengan kurs IDR ke IDR,
-    // lalu bandingkan hasilnya dengan nominal awal.
-    fail('Ganti baris ini dengan perhitungan dan pemeriksaan nominal');
-  }, skip: 'TODO 2');
+    final nominalAwal = 50000;
+    final nilaiKurs = kurs.rate('IDR', 'IDR');
+    final hasil = nominalAwal * nilaiKurs;
+
+    expect(nilaiKurs, 1.0);
+    expect(hasil, nominalAwal);
+  });
 
   test('Kurs nol ditolak saat dipakai untuk konversi', () {
-    // TODO 3: buat ExchangeRates baru berisi USD 1 dan IDR 0.
-    // Uji rate dengan expect(() => ..., throwsStateError).
-    fail('Ganti baris ini dengan pengujian kurs tidak valid');
-  }, skip: 'TODO 3');
+    // Data rusak dibuat terpisah agar tes lain tidak terpengaruh.
+    final kursTidakValid = ExchangeRates(
+      baseCode: 'USD',
+      rates: const {'USD': 1, 'IDR': 0},
+      lastUpdated: DateTime.utc(2026, 12, 1),
+      nextUpdate: DateTime.utc(2026, 12, 2),
+    );
+
+    expect(() => kursTidakValid.rate('USD', 'IDR'), throwsStateError);
+  });
 }
